@@ -20,6 +20,9 @@
 //   - `internal` = 1 when the address starts with one of the comma-separated
 //     prefixes in the INTERNAL_IPS secret (our own networks). The address is only
 //     compared, never stored.
+//   - a Nigel message also writes one row to `chats`: the message, Nigel's reply, the
+//     page it was sent from, and the same visitor id, location and network as above,
+//     so the dashboard can show the conversation with the visit it belongs to.
 //   - rows older than 90 days are deleted, a few at a time, as requests arrive.
 //
 // Recording never delays or breaks a response: it runs after the response is ready,
@@ -79,7 +82,9 @@ export async function onRequest(context) {
   try {
     const kind = classifyRequest(context.request, response, context.data);
     if (kind && context.env.VISITS) {
-      context.waitUntil(record(context, response, kind).catch(() => {}));
+      // A Nigel message: keep a copy of the reply to record with the question.
+      const reply = kind === "nigel_chat" ? response.clone() : null;
+      context.waitUntil(record(context, response, kind, reply).catch(() => {}));
     }
   } catch {
     // recording must never affect the response
@@ -108,7 +113,7 @@ function classifyRequest(request, response, data) {
   return null;
 }
 
-async function record({ request, env }, response, kind) {
+async function record({ request, env, data }, response, kind, reply) {
   const url = new URL(request.url);
   const h = request.headers;
   const cf = request.cf || {};
@@ -138,9 +143,9 @@ async function record({ request, env }, response, kind) {
     ? await dailyId(env.VISIT_SALT, now.toISOString().slice(0, 10), ip, ua)
     : null;
 
-  const internal = ip && env.INTERNAL_IPS
+  const internal = (ip && env.INTERNAL_IPS
     ? env.INTERNAL_IPS.split(",").map((s) => s.trim()).filter(Boolean).some((p) => ip.startsWith(p))
-    : false;
+    : false) || Boolean(data && data.visitTest);
 
   const lang = ((h.get("accept-language") || "").split(",")[0] || "").trim().slice(0, 20) || null;
   const mobileHint = h.get("sec-ch-ua-mobile");
@@ -161,12 +166,31 @@ async function record({ request, env }, response, kind) {
     " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"
   ).bind(...row);
 
+  const writes = [insert];
+
+  // A Nigel message is also one chat turn: what was asked, on which page, and Nigel's reply.
+  if (kind === "nigel_chat" && data && data.visitQuestion) {
+    let answer = null;
+    try {
+      const body = await reply.json();
+      if (body && typeof body.reply === "string") answer = body.reply.slice(0, 8000);
+    } catch {}
+    writes.push(env.VISITS.prepare(
+      "INSERT INTO chats (ts, site, source, surface, pv, path, visitor, internal, n, question, answer, status," +
+      " country, region, city, as_org, device, lang) VALUES (?, ?, 'edge', 'nigel', NULL, ?, ?, ?, NULL, ?, ?, ?, ?, ?, ?, ?, ?, ?)"
+    ).bind(
+      now.toISOString(), site, refHost === "self" ? refPath : null, visitor, internal ? 1 : 0,
+      data.visitQuestion, answer, response.status,
+      cf.country || null, cf.region || null, cf.city || null, cf.asOrganization || null, device, lang,
+    ));
+  }
+
   if (Math.random() < 0.02) {
     const cutoff = new Date(now.getTime() - RETENTION_DAYS * 86400000).toISOString();
-    await env.VISITS.batch([insert, env.VISITS.prepare("DELETE FROM visits WHERE ts < ?").bind(cutoff)]);
-  } else {
-    await insert.run();
+    writes.push(env.VISITS.prepare("DELETE FROM visits WHERE ts < ?").bind(cutoff));
+    writes.push(env.VISITS.prepare("DELETE FROM chats WHERE ts < ?").bind(cutoff));
   }
+  await (writes.length === 1 ? insert.run() : env.VISITS.batch(writes));
 }
 
 function classifyAgent(ua) {

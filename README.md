@@ -105,7 +105,11 @@ cookieless script. The schema, that collector and the dashboard
 (https://site-visits.brian-kerrigan.workers.dev/) live in the separate site-visits Worker. It stores no IP address: Cloudflare's
 city, region, country and network operator, the user agent, referrer, campaign tags,
 and a daily-rotating salted hash that groups one visit. Static assets skip Functions
-via `_routes.json`. Rows older than 90 days are deleted, as the privacy policy says.
+via `_routes.json`. A Nigel message also writes one row to the `chats` table: the
+message, Nigel's reply and the page it came from, with the same visitor hash, so the
+dashboard shows each conversation beside its visit. Preview traffic and scripted
+tests (run mode eval) are flagged `internal = 1`. Rows older than 90 days are
+deleted, as the privacy policy says.
 
 Secrets it reads: `VISIT_SALT` (without it, no visit hash) and `INTERNAL_IPS`
 (comma-separated address prefixes of our own networks, flagged `internal = 1`).

@@ -51,8 +51,14 @@ export async function onRequestPost({ request, env, data }) {
   if (raw.length > MAX_BODY) return json({ error: "request too large" }, 413);
 
   // Tells the request record (functions/_middleware.js) that this was a message, not
-  // the transcript fetch every page load makes. Only the fact is recorded, never the text.
-  if (!isHistory(raw)) data.visitKind = "nigel_chat";
+  // the transcript fetch every page load makes. The middleware records the message and
+  // Nigel's reply as one chat turn, tied to the visit (site-visits, chats table).
+  // Preview traffic and scripted tests (run mode eval) are marked as ours.
+  if (!isHistory(raw)) {
+    data.visitKind = "nigel_chat";
+    data.visitQuestion = messageOf(raw);
+    data.visitTest = Boolean(env.NIGEL_OPERATOR_KEY) || request.headers.get("x-nigel-run-mode") === "eval";
+  }
 
   const sid = readCookie(request.headers.get("cookie"), COOKIE);
 
@@ -109,6 +115,15 @@ function isHistory(raw) {
     return JSON.parse(raw).action === "history";
   } catch {
     return false;
+  }
+}
+
+function messageOf(raw) {
+  try {
+    const m = JSON.parse(raw).message;
+    return typeof m === "string" && m.trim() ? m.slice(0, 2000) : null;
+  } catch {
+    return null;
   }
 }
 
