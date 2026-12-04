@@ -100,7 +100,9 @@ Cloudflare: `npx wrangler pages secret put <NAME> --project-name=holonograph`.
 
 `functions/_middleware.js` writes one row per page view, `llms.txt` / `robots.txt` /
 sitemap fetch, PDF download, Nigel message and contact submission to the D1 database
-`holonograph-visits` (schema in `migrations/`). It stores no IP address: Cloudflare's
+`site-visits`, which briankerrigan.us and precision-innovations.us also feed through a
+cookieless script. The schema, that collector and the dashboard
+(https://site-visits.brian-kerrigan.workers.dev/) live in the separate site-visits Worker. It stores no IP address: Cloudflare's
 city, region, country and network operator, the user agent, referrer, campaign tags,
 and a daily-rotating salted hash that groups one visit. Static assets skip Functions
 via `_routes.json`. Rows older than 90 days are deleted, as the privacy policy says.
@@ -115,8 +117,8 @@ node scripts/visits.mjs orgs        # network operators (companies) behind visit
 node scripts/visits.mjs summary     # per day
 ```
 
-A schema change is a new file in `migrations/`, applied with
-`npx wrangler d1 migrations apply holonograph-visits --remote`.
+A schema change belongs to the site-visits Worker's `migrations/`, not this repo.
+`VISIT_SALT` here must equal the Worker's, so visitor ids line up across the sites.
 
 Branch protection on `main` requires PR-via-feature-branch. Pull requests run through review then merge to main; production deploys ride on top of merged main.
 

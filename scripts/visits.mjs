@@ -1,6 +1,7 @@
 #!/usr/bin/env node
-// visits.mjs — read the site's request record (D1 database holonograph-visits,
-// written by functions/_middleware.js). Uses your wrangler login; no API token.
+// visits.mjs — read the visit record (D1 database site-visits, shared by holonograph.ai,
+// briankerrigan.us and precision-innovations.us; the dashboard at
+// https://site-visits.brian-kerrigan.workers.dev/ shows the same data). Uses your wrangler login; no API token.
 //
 //   node scripts/visits.mjs people   [days=7]   one line per visitor-day: where, network, device, how they arrived, pages in order
 //   node scripts/visits.mjs crawlers [days=30]  bots and AI agents: who, how often, which pages, llms.txt reads
@@ -75,7 +76,7 @@ if (!REPORTS[cmd] || (cmd === "sql" && !arg)) {
 const sql = REPORTS[cmd]().replace(/\s+/g, " ").trim();
 const res = spawnSync(
   "npx",
-  ["wrangler", "d1", "execute", "holonograph-visits", local ? "--local" : "--remote", "--json", "--command", sql],
+  ["wrangler", "d1", "execute", "site-visits", local ? "--local" : "--remote", "--json", "--command", sql],
   { encoding: "utf8", maxBuffer: 64 * 1024 * 1024 },
 );
 if (res.status !== 0) {

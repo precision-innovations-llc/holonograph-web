@@ -4,8 +4,11 @@
 // request that reaches the site: the AI crawlers that never run JavaScript, the
 // fetches of llms.txt, visitors whose browser or DNS blocks Google Analytics, Nigel
 // messages and contact submissions. One row per meaningful request goes to the D1
-// database bound as VISITS (schema: migrations/0001_visits.sql). Static assets are
-// kept away from Functions entirely by _routes.json.
+// database bound as VISITS: site-visits, shared with briankerrigan.us and
+// precision-innovations.us, whose schema, collector and dashboard live in the
+// site-visits Worker. Rows here are site 'holonograph.ai', source 'edge'. VISIT_SALT
+// is the same value the Worker holds, so one browser on one day has one visitor id
+// across the three sites. Static assets are kept away from Functions by _routes.json.
 //
 // What is stored, and what is not (privacy policy, sections 3, 9 and 13):
 //   - no IP address. Cloudflare derives city, region, country and the network
@@ -143,8 +146,9 @@ async function record({ request, env }, response, kind) {
   const mobileHint = h.get("sec-ch-ua-mobile");
   const device = mobileHint === "?1" || (mobileHint == null && /Mobi|Android|iPhone|iPad/i.test(ua)) ? "mobile" : "desktop";
 
+  const site = url.host === "holonograph.ai" || url.host === "www.holonograph.ai" ? "holonograph.ai" : url.host;
   const row = [
-    now.toISOString(), url.host, request.method, url.pathname.slice(0, 300), response.status, kind,
+    now.toISOString(), site, "edge", url.host, request.method, url.pathname.slice(0, 300), response.status, kind,
     visitor, internal ? 1 : 0, refHost, refPath, utm, refCode,
     cf.country || null, cf.region || null, cf.city || null, cf.timezone || null,
     cf.asn || null, cf.asOrganization || null, cf.colo || null,
@@ -152,9 +156,9 @@ async function record({ request, env }, response, kind) {
   ];
 
   const insert = env.VISITS.prepare(
-    "INSERT INTO visits (ts, host, method, path, status, kind, visitor, internal, ref_host, ref_path, utm, ref_code," +
+    "INSERT INTO visits (ts, site, source, host, method, path, status, kind, visitor, internal, ref_host, ref_path, utm, ref_code," +
     " country, region, city, timezone, asn, as_org, colo, ua, ua_class, crawler, device, lang)" +
-    " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"
+    " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"
   ).bind(...row);
 
   if (Math.random() < 0.02) {
