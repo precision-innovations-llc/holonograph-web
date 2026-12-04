@@ -36,7 +36,7 @@ const json = (data, status = 200) =>
     },
   });
 
-export async function onRequestPost({ request, env }) {
+export async function onRequestPost({ request, env, data }) {
   if (!env.NIGEL_PROXY_KEY) return json({ error: "nigel is not configured" }, 503);
 
   // Same-origin only. Without this the relay is an LLM endpoint any other site can
@@ -49,6 +49,10 @@ export async function onRequestPost({ request, env }) {
 
   const raw = await request.text();
   if (raw.length > MAX_BODY) return json({ error: "request too large" }, 413);
+
+  // Tells the request record (functions/_middleware.js) that this was a message, not
+  // the transcript fetch every page load makes. Only the fact is recorded, never the text.
+  if (!isHistory(raw)) data.visitKind = "nigel_chat";
 
   const sid = readCookie(request.headers.get("cookie"), COOKIE);
 

@@ -1,0 +1,29 @@
+{
+  "version": 1,
+  "description": "Static assets skip Functions (and so the request record in functions/_middleware.js). Everything else, pages and PDFs included, runs through them.",
+  "include": ["/*"],
+  "exclude": [
+    "/figures/*",
+    "/og/*",
+    "/vendor/*",
+    "/guide/_assets/*",
+    "/site.css",
+    "/site-v6.css",
+    "/nigel.css",
+    "/mobilenav.css",
+    "/site.js",
+    "/site-v6.js",
+    "/nigel.js",
+    "/guidenav.js",
+    "/mobilenav.js",
+    "/intent.js",
+    "/holon-light.js",
+    "/favicon.ico",
+    "/favicon.svg",
+    "/apple-touch-icon.png",
+    "/holonograph.webp",
+    "/changelog.json",
+    "/versions.json",
+    "/BingSiteAuth.xml"
+  ]
+}

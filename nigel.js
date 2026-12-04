@@ -73,9 +73,19 @@
      exact moment you landed. It hides only while the panel itself is open. */
   function updateFab() { fab.classList.toggle('show', !open); }
 
-  function openPanel() {
+  /* GA4 intent events. What a visitor did, never what they typed: an open, and the
+     number of each message within the page. `how` says what opened the panel;
+     a panel restored on the next page after a Nigel navigation is not a new open. */
+  var sent = 0;
+  function track(name, params) {
+    if (!window.gtag) return;
+    try { window.gtag('event', name, params); } catch (e) {}
+  }
+
+  function openPanel(how) {
     if (open) return;
     open = true;
+    if (how && how !== 'restore') track('nigel_open', { how: how });
     panel.classList.add('open');
     panel.inert = false;
     rememberOpen(true);
@@ -94,13 +104,13 @@
   function closePanel() { open = false; userClosed = true; panel.classList.remove('open'); panel.inert = true; rememberOpen(false); updateFab(); if (fab && panel.contains(document.activeElement)) fab.focus(); }
 
   [].forEach.call(document.querySelectorAll('[data-nigel-open]'), function (el) {
-    el.addEventListener('click', function (e) { e.preventDefault(); openPanel(); });
+    el.addEventListener('click', function (e) { e.preventDefault(); openPanel('link'); });
   });
   /* A jump to the lens opens Nigel even after a manual close: the visitor just asked to see him work. */
   [].forEach.call(document.querySelectorAll('[data-nigel-jump]'), function (el) {
-    el.addEventListener('click', function () { openPanel(); });
+    el.addEventListener('click', function () { openPanel('lens_jump'); });
   });
-  fab.addEventListener('click', function () { open ? closePanel() : openPanel(); });
+  fab.addEventListener('click', function () { open ? closePanel() : openPanel('button'); });
   if (closeBtn) closeBtn.addEventListener('click', closePanel);
   document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && open) closePanel(); });
 
@@ -121,7 +131,7 @@
         autoDone = true;
         window.removeEventListener('scroll', maybeAutoOpen);
         window.removeEventListener('resize', maybeAutoOpen);
-        openPanel();
+        openPanel('auto');
       }
     };
     window.addEventListener('scroll', maybeAutoOpen, { passive: true });
@@ -151,7 +161,7 @@
         bubble(m.content, m.role === 'user' ? 'you' : 'them');
       });
       renderRunsLeft(data.runsLeft);
-      if (wasOpen()) openPanel();
+      if (wasOpen()) openPanel('restore');
     })
     .catch(function () { /* no server, no restore; the widget still works */ })
     .then(runPendingScroll);
@@ -320,6 +330,8 @@
     if (!message || busy || spent) return;
 
     input.value = '';
+    sent += 1;
+    track('nigel_message', { message_number: sent });
     bubble(message, 'you');
     setBusy(true);
     var t = typing();

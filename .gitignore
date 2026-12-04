@@ -35,3 +35,7 @@ holonograph-loop*.mp4
 # locally; the deployed bundle uses the optimized webp at the root.
 assets/
 dist/
+
+# Local secrets for wrangler pages dev
+.dev.vars
+.wrangler/

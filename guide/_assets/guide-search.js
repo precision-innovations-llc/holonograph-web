@@ -171,10 +171,27 @@
     { k: "s", title: "Sections" },
   ];
 
+  /* GA4 `search` event: what readers look for in the Guide, and whether it was found.
+     Sent once a query has settled (no typing for 1.2 s, 3+ characters) or when a result
+     is opened, and never twice for the same query. */
+  var sentQuery = "";
+  var settleTimer = null;
+  function reportSearch(query, count) {
+    var q = String(query || "").trim().slice(0, 100);
+    if (q.length < 3 || q === sentQuery || !window.gtag) return;
+    sentQuery = q;
+    try { window.gtag("event", "search", { search_term: q, results: count }); } catch (e) {}
+  }
+  function settle(query) {
+    clearTimeout(settleTimer);
+    settleTimer = setTimeout(function () { reportSearch(query, results.length); }, 1200);
+  }
+
   function render(query) {
     var tokens = query.toLowerCase().split(/\s+/).filter(Boolean);
     results = search(query);
     cursor = 0;
+    settle(query);
 
     if (!query.trim()) {
       el.results.innerHTML =
@@ -245,7 +262,10 @@
 
   function go() {
     var rows = el.results.querySelectorAll(".gq-row");
-    if (rows[cursor]) window.location.href = rows[cursor].getAttribute("href");
+    if (!rows[cursor]) return;
+    clearTimeout(settleTimer);
+    reportSearch(el.input.value, results.length);
+    window.location.href = rows[cursor].getAttribute("href");
   }
 
   /* ─── dialog ──────────────────────────────────────────────────────────── */
@@ -275,6 +295,13 @@
     root.addEventListener("mousedown", function (e) { if (e.target === root) close(); });
     root.querySelector(".gq-close").addEventListener("click", close);
     el.input.addEventListener("input", function () { render(el.input.value); });
+    // A result opened by mouse navigates without go(); report the query on the way out.
+    el.results.addEventListener("click", function (e) {
+      if (e.target.closest && e.target.closest(".gq-row")) {
+        clearTimeout(settleTimer);
+        reportSearch(el.input.value, results.length);
+      }
+    });
     el.results.addEventListener("mousemove", function (e) {
       var row = e.target.closest ? e.target.closest(".gq-row") : null;
       if (row) { cursor = Number(row.getAttribute("data-i")); highlight(); }
