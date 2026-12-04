@@ -22,11 +22,11 @@
 <meta property="og:image:height" content="630" />
 <meta property="og:image:type" content="image/jpeg" />
 <meta property="og:image:alt" content="Holonograph, Guide: Operating the Instrument" />
-<meta name="twitter:image" content="https://holonograph.ai/og/guide.jpg" />
-<meta name="twitter:image:alt" content="Holonograph, Guide: Operating the Instrument" />
 <meta name="twitter:card" content="summary_large_image" />
 <meta name="twitter:title" content="The Guide Mark II · Holonograph" />
 <meta name="twitter:description" content="The complete Holonograph guide on a single page, for offline reading and LLM ingestion." />
+<meta name="twitter:image" content="https://holonograph.ai/og/guide.jpg" />
+<meta name="twitter:image:alt" content="Holonograph, Guide: Operating the Instrument" />
 <link rel="canonical" href="https://holonograph.ai/guide/all" />
 <link rel="icon" href="/favicon.ico" sizes="32x32" />
 <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
@@ -270,7 +270,7 @@
 
         <div class="guide-callout">
           <span class="callout-label">A nested routing is dropped</span>
-          A <code>routings</code> array placed inside a surface object is stripped at registration rather than rejected. The contract registers, the surface has no light source, and the first mediated call fails with <code>no_routing_for_surface</code>. Declare routings at the root.
+          A <code>routings</code> array placed inside a surface object is stripped at registration rather than rejected. The contract registers and the surface has no routing. A mediated call on it is served on the call's <code>lightSourceIdOverride</code>, else the deployment default, with no gates, and the result carries <code>unroutedSurface: true</code>. With neither, the call fails with <code>no_routing_for_surface</code>. Declare routings at the root.
         </div>
 
         <p>
@@ -997,6 +997,7 @@ const client = new HolonographClient({
               <tr><td><code>endpoint</code></td><td>string</td><td>OTLP/HTTP traces URL. For example, <code>http://127.0.0.1:4318/v1/traces</code>.</td></tr>
               <tr><td><code>headers</code></td><td>object (opt)</td><td>Extra request headers on the OTLP export (auth tokens, tenant hints, whatever your collector expects).</td></tr>
               <tr><td><code>maxQueueSize</code></td><td>number (opt)</td><td>OTLP processor queue size. Defaults to <code>2 × bufferSize</code>.</td></tr>
+              <tr><td><code>resourceAttributes</code></td><td>object (opt)</td><td>String attributes merged into the span resource, for example <code>service.name</code> or <code>deployment.environment</code>. Your keys win over the default <code>service.name: holonograph-client</code>. Keys under <code>holonograph.*</code> are ignored: the SDK owns them.</td></tr>
             </tbody>
           </table>
         </div>
@@ -1405,6 +1406,10 @@ try {
           <code>4xx</code> covers validation, auth, and not-found. <code>5xx</code> is internal. <code>501</code> means the feature isn't wired on the given deployment.
         </p>
 
+        <p>
+          A mediated call that fails before a response (<code>messages.create</code>, <code>callDirectly</code>) still leaves one event: provenance <code>dispatch-failure</code>, cohort tag <code>light.dispatch-failed=true</code> plus <code>dispatch.error=&lt;code&gt;</code>, and <code>light.error</code> set, so the span reads <code>light.ok = false</code>. The event is ungraded and isolated from every default read; query it with <code>provenance=dispatch-failure</code>. The original error is then rethrown unchanged.
+        </p>
+
         <h5 id="typed-error-classes">Typed error classes</h5>
 
         <p>Four classes beyond <code>HolonographHttpError</code>, so a catch block can discriminate without reading a message string. The first three are ordering and shape errors in the multiplex grading flow; they are raised client-side and never reach the wire.</p>
@@ -1451,7 +1456,7 @@ try {
               <tr><td><code>lens_incompatible</code></td><td>409</td><td>A lens-snapshot composition reference is incompatible with the current substrate.</td></tr>
 
               <tr><td colspan="3"><strong>Gateway and mediation</strong></td></tr>
-              <tr><td><code>no_routing_for_surface</code></td><td>404</td><td>No routing is configured for the surface. The usual cause is a <code>routings</code> array declared inside a surface instead of at the contract root; see <a href="./surface-contracts">Surface contracts</a>.</td></tr>
+              <tr><td><code>no_routing_for_surface</code></td><td>404</td><td>The surface has no routing and there is no light source to serve it: the call carries no <code>lightSourceIdOverride</code> and the deployment sets no default (<code>APERTURE_LIGHT_SOURCE_ID</code>). With either one present, an unrouted surface is served on it without gates and the result carries <code>unroutedSurface: true</code>; see <a href="./surface-contracts">Surface contracts</a>.</td></tr>
               <tr><td><code>gate_blocked</code></td><td>200</td><td>A gate executed and blocked delivery; the canned message is returned. A 200 because the call completed: the block is the outcome, not a failure. See <a href="./judge-modes">Judge modes</a>.</td></tr>
               <tr><td><code>light_source_error</code></td><td>502</td><td>The vendor returned an error.</td></tr>
 

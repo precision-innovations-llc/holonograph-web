@@ -454,7 +454,7 @@ Chapter 02
         **Routings** are declared once at the contract *root*, not inside a surface. Each entry names the surface it applies to by `surfaceId`, and may carry a multiplex array for head-to-head comparison. See [The multiplexer](./multiplexer).
 
           A nested routing is dropped
-          A `routings` array placed inside a surface object is stripped at registration rather than rejected. The contract registers, the surface has no light source, and the first mediated call fails with `no_routing_for_surface`. Declare routings at the root.
+          A `routings` array placed inside a surface object is stripped at registration rather than rejected. The contract registers and the surface has no routing. A mediated call on it is served on the call's `lightSourceIdOverride`, else the deployment default, with no gates, and the result carries `unroutedSurface: true`. With neither, the call fails with `no_routing_for_surface`. Declare routings at the root.
 
         A handful of column ids are **reserved** to the apparatus; declaring one is a contract error. These are values Holonograph observes and stamps for you (see [Substrate columns → apparatus-owned columns](./substrate-columns)): you read them, you do not write them.
 
@@ -1117,6 +1117,8 @@ Field	Shape	Notes
 
 `maxQueueSize`	number (opt)	OTLP processor queue size. Defaults to `2 × bufferSize`.
 
+`resourceAttributes`	object (opt)	String attributes merged into the span resource, for example `service.name` or `deployment.environment`. Your keys win over the default `service.name: holonograph-client`. Keys under `holonograph.*` are ignored: the SDK owns them.
+
 ### Reading delivery completeness
 
         A bounded buffer with drop-on-overflow only produces trustworthy analysis if the drops are *counted*. The client publishes an accounting window every `emit.windowMs` and exposes the current window snapshot as a read.
@@ -1493,6 +1495,8 @@ try {
 
         `4xx` covers validation, auth, and not-found. `5xx` is internal. `501` means the feature isn't wired on the given deployment.
 
+        A mediated call that fails before a response (`messages.create`, `callDirectly`) still leaves one event: provenance `dispatch-failure`, cohort tag `light.dispatch-failed=true` plus `dispatch.error=`, and `light.error` set, so the span reads `light.ok = false`. The event is ungraded and isolated from every default read; query it with `provenance=dispatch-failure`. The original error is then rethrown unchanged.
+
 ### Typed error classes
 
         Four classes beyond `HolonographHttpError`, so a catch block can discriminate without reading a message string. The first three are ordering and shape errors in the multiplex grading flow; they are raised client-side and never reach the wire.
@@ -1547,7 +1551,7 @@ Code	Status	Meaning
 
 **Gateway and mediation**
 
-`no_routing_for_surface`	404	No routing is configured for the surface. The usual cause is a `routings` array declared inside a surface instead of at the contract root; see [Surface contracts](./surface-contracts).
+`no_routing_for_surface`	404	The surface has no routing and there is no light source to serve it: the call carries no `lightSourceIdOverride` and the deployment sets no default (`APERTURE_LIGHT_SOURCE_ID`). With either one present, an unrouted surface is served on it without gates and the result carries `unroutedSurface: true`; see [Surface contracts](./surface-contracts).
 
 `gate_blocked`	200	A gate executed and blocked delivery; the canned message is returned. A 200 because the call completed: the block is the outcome, not a failure. See [Judge modes](./judge-modes).
 

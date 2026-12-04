@@ -133,7 +133,7 @@
 
         <div class="guide-callout">
           <span class="callout-label">A nested routing is dropped</span>
-          A <code>routings</code> array placed inside a surface object is stripped at registration rather than rejected. The contract registers, the surface has no light source, and the first mediated call fails with <code>no_routing_for_surface</code>. Declare routings at the root.
+          A <code>routings</code> array placed inside a surface object is stripped at registration rather than rejected. The contract registers and the surface has no routing. A mediated call on it is served on the call's <code>lightSourceIdOverride</code>, else the deployment default, with no gates, and the result carries <code>unroutedSurface: true</code>. With neither, the call fails with <code>no_routing_for_surface</code>. Declare routings at the root.
         </div>
 
         <p>
