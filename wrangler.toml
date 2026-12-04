@@ -16,10 +16,11 @@ pages_build_output_dir = "dist"
 binding = "RATE_LIMIT"
 id = "22a615e7d83b4b0cbd8cafeb6afd41c8"
 
-# The site's own request record (functions/_middleware.js). Schema in migrations/.
-# Read it with: node scripts/visits.mjs
+# The visit record shared by holonograph.ai, briankerrigan.us and precision-innovations.us
+# (functions/_middleware.js writes holonograph.ai's rows). The schema, the collector the other
+# two sites send to, and the dashboard live in the site-visits Worker, not here.
+# Read it on the dashboard, or with: node scripts/visits.mjs
 [[d1_databases]]
 binding = "VISITS"
-database_name = "holonograph-visits"
-database_id = "2fc8569f-0f63-45e6-a5c3-c62ed231f62a"
-migrations_dir = "migrations"
+database_name = "site-visits"
+database_id = "9cade1d4-7eeb-45df-825f-e0bada7ec2f8"
