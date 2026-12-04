@@ -81,13 +81,42 @@ every chapter's sidebar `<ol>`, then run both scripts.
 
 ## Deploy
 
-The Cloudflare Pages source is `None` (not git-wired). Every deploy is manual:
+The Cloudflare Pages source is `None` (not git-wired). Every deploy is manual, from
+`dist/` (which leaves out everything in `.assetsignore`), run from the repo root so
+`functions/` and `wrangler.toml` are picked up:
 
 ```bash
-wrangler pages deploy . --project-name=holonograph --branch=main
+node scripts/build-pages.mjs && node scripts/build-dist.mjs
+npx wrangler pages deploy dist --project-name=holonograph --branch=main
 ```
 
 Run both Guide build steps above before deploying if any chapter changed.
+
+`wrangler.toml` holds the project's bindings (the `RATE_LIMIT` KV namespace and the
+`VISITS` D1 database); the dashboard shows them read-only. Secrets live only in
+Cloudflare: `npx wrangler pages secret put <NAME> --project-name=holonograph`.
+
+## Request record
+
+`functions/_middleware.js` writes one row per page view, `llms.txt` / `robots.txt` /
+sitemap fetch, PDF download, Nigel message and contact submission to the D1 database
+`holonograph-visits` (schema in `migrations/`). It stores no IP address: Cloudflare's
+city, region, country and network operator, the user agent, referrer, campaign tags,
+and a daily-rotating salted hash that groups one visit. Static assets skip Functions
+via `_routes.json`. Rows older than 90 days are deleted, as the privacy policy says.
+
+Secrets it reads: `VISIT_SALT` (without it, no visit hash) and `INTERNAL_IPS`
+(comma-separated address prefixes of our own networks, flagged `internal = 1`).
+
+```bash
+node scripts/visits.mjs people      # last 7 days of human visits, pages in order
+node scripts/visits.mjs crawlers    # AI agents and bots, llms.txt reads
+node scripts/visits.mjs orgs        # network operators (companies) behind visits
+node scripts/visits.mjs summary     # per day
+```
+
+A schema change is a new file in `migrations/`, applied with
+`npx wrangler d1 migrations apply holonograph-visits --remote`.
 
 Branch protection on `main` requires PR-via-feature-branch. Pull requests run through review then merge to main; production deploys ride on top of merged main.
 

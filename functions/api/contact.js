@@ -140,8 +140,14 @@ export async function onRequestPost({ request, env }) {
       console.error("[contact] resend failed", emailRes.status, errText);
       return json({ error: "send failed" }, 502);
     }
-  } else {
+  } else if (/^(localhost|127\.0\.0\.1)$/.test(new URL(request.url).hostname)) {
     console.log("[contact] submission (no mail configured):", { name, email, ip, message });
+  } else {
+    // Anywhere but local dev, missing mail config is a fault, not a mode: answering
+    // ok here told the visitor "Sent" (and GA "generate_lead") while the message
+    // went nowhere.
+    console.error("[contact] mail not configured: RESEND_API_KEY, CONTACT_EMAIL and MAIL_FROM are all required");
+    return json({ error: "the form is unavailable right now" }, 503);
   }
 
   return json({ ok: true });

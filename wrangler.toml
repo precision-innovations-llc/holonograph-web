@@ -1,0 +1,25 @@
+# Cloudflare Pages config for holonograph.ai. Since this file exists it is the
+# source of truth for the project's bindings: the dashboard shows them read-only.
+# Secrets are not here and are unaffected: set them with
+#   npx wrangler pages secret put <NAME> --project-name=holonograph
+# (CONTACT_EMAIL, MAIL_FROM, RESEND_API_KEY, TURNSTILE_SECRET, NIGEL_PROXY_KEY,
+#  VISIT_SALT, INTERNAL_IPS in production; NIGEL_OPERATOR_KEY in preview only).
+#
+# Bindings declared at the top level apply to production and preview alike.
+
+name = "holonograph"
+compatibility_date = "2026-06-16"
+pages_build_output_dir = "dist"
+
+# Rate limiting for /api/contact.
+[[kv_namespaces]]
+binding = "RATE_LIMIT"
+id = "22a615e7d83b4b0cbd8cafeb6afd41c8"
+
+# The site's own request record (functions/_middleware.js). Schema in migrations/.
+# Read it with: node scripts/visits.mjs
+[[d1_databases]]
+binding = "VISITS"
+database_name = "holonograph-visits"
+database_id = "2fc8569f-0f63-45e6-a5c3-c62ed231f62a"
+migrations_dir = "migrations"

@@ -263,6 +263,7 @@ ${chapterSections}
     <span>Patent pending · v${BIN} · client ${CLI}</span>
   </footer>
 <script src="../mobilenav.js?v=2"></script>
+<script src="../intent.js?v=1" defer></script>
 </body>
 </html>
 `;
