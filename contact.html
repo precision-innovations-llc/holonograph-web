@@ -170,7 +170,11 @@
       body:JSON.stringify({name:name, email:email, message:message, 'cf-turnstile-response':tsToken})
     }).then(function(r){ return r.json().then(function(d){ return {ok:r.ok, d:d}; }); })
       .then(function(res){
-        if(res.ok && res.d && res.d.ok){ out.className='msg ok'; out.textContent='Sent. We will get back to you.'; form.reset(); resetTs(); }
+        if(res.ok && res.d && res.d.ok){
+          out.className='msg ok'; out.textContent='Sent. We will get back to you.'; form.reset(); resetTs();
+          // GA4 key event: a contact request the server accepted. No form contents are sent.
+          if(window.gtag){ try{ gtag('event','generate_lead',{form_id:'contact', with_company: org ? 'yes' : 'no'}); }catch(e){} }
+        }
         else { out.className='msg err'; out.textContent=(res.d && res.d.error) ? res.d.error : 'Something went wrong. Try again.'; resetTs(); }
       })
       .catch(function(){ out.className='msg err'; out.textContent='Could not reach the server. (The form works on the deployed site.)'; resetTs(); })
