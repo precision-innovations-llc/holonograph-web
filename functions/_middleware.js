@@ -20,6 +20,11 @@
 //   - `internal` = 1 when the address starts with one of the comma-separated
 //     prefixes in the INTERNAL_IPS secret (our own networks). The address is only
 //     compared, never stored.
+//   - `pv`: each HTML page served gets a random page-view id, written into the page as
+//     <meta name="sv-pv"> with /sv-end.js. That script reports, to functions/api/visit.js,
+//     how long the page was visible and in focus and how far it was scrolled. A row with
+//     engaged_ms set is a page whose script ran: the dashboard counts a visit only then.
+//     ETag and Last-Modified are dropped from those pages so a revisit gets a new id.
 //   - a Nigel message also writes one row to `chats`: the message, Nigel's reply, the
 //     page it was sent from, and the same visitor id, location and network as above,
 //     so the dashboard can show the conversation with the visit it belongs to.
@@ -74,7 +79,10 @@ const CRAWLERS = [
   ["AhrefsBot", "bot", /AhrefsBot/i],
   ["MJ12bot", "bot", /MJ12bot/i],
   ["DotBot", "bot", /DotBot/i],
+  ["Palo Alto Xpanse", "bot", /paloaltonetworks|Cortex-Xpanse/i],
 ];
+// Every browser's user agent names its rendering engine; one without is a script or tool.
+const BROWSER_ENGINE = /AppleWebKit\/|Gecko\/|Trident\/|Presto\//;
 const GENERIC_BOT = /bot\b|crawl|spider|slurp|headless|curl\/|wget\/|python-|python\/|go-http-client|okhttp|java\/|httpclient|axios\/|node-fetch|undici|scrapy|phantomjs|lighthouse|pagespeed|uptime|monitor/i;
 
 export async function onRequest(context) {
@@ -84,12 +92,33 @@ export async function onRequest(context) {
     if (kind && context.env.VISITS) {
       // A Nigel message: keep a copy of the reply to record with the question.
       const reply = kind === "nigel_chat" ? response.clone() : null;
-      context.waitUntil(record(context, response, kind, reply).catch(() => {}));
+      const pv = kind === "page" && context.request.method === "GET" && response.status === 200 ? pageViewId() : null;
+      context.waitUntil(record(context, response, kind, reply, pv).catch(() => {}));
+      if (pv) return withPageViewId(response, pv);
     }
   } catch {
     // recording must never affect the response
   }
   return response;
+}
+
+function pageViewId() {
+  const a = new Uint8Array(8);
+  crypto.getRandomValues(a);
+  return [...a].map((b) => b.toString(16).padStart(2, "0")).join("");
+}
+
+// The page carries its id and the script that reports reading time against it.
+function withPageViewId(response, pv) {
+  const out = new HTMLRewriter().on("head", {
+    element(el) {
+      el.append(`<meta name="sv-pv" content="${pv}"><script src="/sv-end.js?v=1" defer></script>`, { html: true });
+    },
+  }).transform(response);
+  const headers = new Headers(out.headers);
+  headers.delete("etag");
+  headers.delete("last-modified");
+  return new Response(out.body, { status: out.status, statusText: out.statusText, headers });
 }
 
 function classifyRequest(request, response, data) {
@@ -113,7 +142,7 @@ function classifyRequest(request, response, data) {
   return null;
 }
 
-async function record({ request, env, data }, response, kind, reply) {
+async function record({ request, env, data }, response, kind, reply, pv) {
   const url = new URL(request.url);
   const h = request.headers;
   const cf = request.cf || {};
@@ -157,13 +186,13 @@ async function record({ request, env, data }, response, kind, reply) {
     visitor, internal ? 1 : 0, refHost, refPath, utm, refCode,
     cf.country || null, cf.region || null, cf.city || null, cf.timezone || null,
     cf.asn || null, cf.asOrganization || null, cf.colo || null,
-    ua || null, uaClass, crawler, device, lang,
+    ua || null, uaClass, crawler, device, lang, pv,
   ];
 
   const insert = env.VISITS.prepare(
     "INSERT INTO visits (ts, site, source, host, method, path, status, kind, visitor, internal, ref_host, ref_path, utm, ref_code," +
-    " country, region, city, timezone, asn, as_org, colo, ua, ua_class, crawler, device, lang)" +
-    " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"
+    " country, region, city, timezone, asn, as_org, colo, ua, ua_class, crawler, device, lang, pv)" +
+    " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"
   ).bind(...row);
 
   const writes = [insert];
@@ -199,6 +228,10 @@ function classifyAgent(ua) {
   if (GENERIC_BOT.test(ua)) {
     const m = ua.match(/([A-Za-z][\w.-]*(?:bot|crawler|spider))/i) || ua.match(/^([\w.-]+)\//);
     return ["bot", m ? m[1].slice(0, 40) : "generic"];
+  }
+  if (!BROWSER_ENGINE.test(ua)) {
+    const m = ua.match(/compatible;\s*([^;)]+)/i) || ua.match(/^([\w.-]+)/);
+    return ["bot", m ? m[1].trim().slice(0, 40) : "generic"];
   }
   return ["browser", null];
 }
