@@ -2,13 +2,36 @@
  * functions/_middleware.js puts the page-view id in <meta name="sv-pv"> and loads this.
  * Sends to /api/visit (same origin): once two seconds after load, then each time the page
  * is hidden or left, how long it has been visible and in focus and how far it was scrolled.
- * Stores nothing in the browser. Mirrors the site-visits snippet (snippet/visits.js).
+ * Stores nothing in a visitor's browser. Mirrors the site-visits snippet (snippet/visits.js),
+ * the owner's mark included: opening a page with #sv-mine marks this browser (one
+ * localStorage item, removed by #sv-mine-off), and its page views are then filed as the
+ * owner's own traffic on any network.
  */
 (function () {
   "use strict";
   var meta = document.querySelector('meta[name="sv-pv"]');
   var pv = meta && meta.getAttribute("content");
   if (!pv || !/^[0-9a-f]{16}$/.test(pv)) return;
+
+  var mine = 0;
+  function mark() {
+    try {
+      var hash = location.hash, on = hash === "#sv-mine", off = hash === "#sv-mine-off";
+      if (on) localStorage.setItem("sv_mine", "1");
+      if (off) localStorage.removeItem("sv_mine");
+      mine = localStorage.getItem("sv_mine") ? 1 : 0;
+      if (!on && !off) return;
+      history.replaceState(history.state, "", location.pathname + location.search);
+      var box = document.createElement("div");
+      box.textContent = mine ? "This browser is now left out of this site's visit counts." : "This browser is counted again.";
+      box.setAttribute("role", "status");
+      box.style.cssText = "position:fixed;left:50%;bottom:24px;transform:translateX(-50%);z-index:2147483647;max-width:90vw;padding:12px 18px;border-radius:10px;background:#16131f;color:#fff;font:500 15px/1.4 system-ui,sans-serif;box-shadow:0 6px 24px rgba(0,0,0,.25)";
+      (document.body || document.documentElement).appendChild(box);
+      setTimeout(function () { box.remove(); }, 6000);
+    } catch (e) {}
+  }
+  mark();
+  window.addEventListener("hashchange", mark);
 
   var shownAt = 0, visibleMs = 0, maxScroll = null;
   function active() { return document.visibilityState === "visible" && document.hasFocus(); }
@@ -17,7 +40,9 @@
     if (active()) shownAt = Date.now();
   }
   function send() {
-    var body = JSON.stringify({ pv: pv, ms: visibleMs, sc: maxScroll });
+    var msg = { pv: pv, ms: visibleMs, sc: maxScroll };
+    if (mine) msg.m = 1;
+    var body = JSON.stringify(msg);
     try { if (navigator.sendBeacon && navigator.sendBeacon("/api/visit", body)) return; } catch (e) {}
     try { fetch("/api/visit", { method: "POST", body: body, keepalive: true }); } catch (e) {}
   }

@@ -112,7 +112,7 @@ function pageViewId() {
 function withPageViewId(response, pv) {
   const out = new HTMLRewriter().on("head", {
     element(el) {
-      el.append(`<meta name="sv-pv" content="${pv}"><script src="/sv-end.js?v=1" defer></script>`, { html: true });
+      el.append(`<meta name="sv-pv" content="${pv}"><script src="/sv-end.js?v=2" defer></script>`, { html: true });
     },
   }).transform(response);
   const headers = new Headers(out.headers);
