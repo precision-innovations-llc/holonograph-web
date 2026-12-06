@@ -111,7 +111,9 @@ dashboard shows each conversation beside its visit. Each HTML page also gets a r
 page-view id (`<meta name="sv-pv">`) and `sv-end.js`, which reports reading time and
 scroll depth to `functions/api/visit.js`; the dashboard counts a page view as a visit
 only when that report arrived, i.e. the page's script ran. Preview traffic and scripted
-tests (run mode eval) are flagged `internal = 1`. Rows older than 90 days are
+tests (run mode eval) are flagged `internal = 1`, and so is a page view from a browser
+carrying the owner's mark: opening any page with `#sv-mine` stores it (one localStorage
+item, removed by `#sv-mine-off`) and `sv-end.js` then reports `m: 1`. Rows older than 90 days are
 deleted, as the privacy policy says.
 
 Secrets it reads: `VISIT_SALT` (without it, no visit hash) and `INTERNAL_IPS`
