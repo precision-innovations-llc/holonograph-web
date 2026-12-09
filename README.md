@@ -108,8 +108,9 @@ and a daily-rotating salted hash that groups one visit. Static assets skip Funct
 via `_routes.json`. A Nigel message also writes one row to the `chats` table: the
 message, Nigel's reply and the page it came from, with the same visitor hash, so the
 dashboard shows each conversation beside its visit. Each HTML page also gets a random
-page-view id (`<meta name="sv-pv">`) and `sv-end.js`, which reports reading time and
-scroll depth to `functions/api/visit.js`; the dashboard counts a page view as a visit
+page-view id (`<meta name="sv-pv">`) and `sv-end.js`, which reports reading time,
+scroll depth and whether the page was used (`in`: a mouse move, touch, key or wheel) to
+`functions/api/visit.js`; the dashboard counts a page view as a visit
 only when that report arrived, i.e. the page's script ran. Preview traffic and scripted
 tests (run mode eval) are flagged `internal = 1`, and so is a page view from a browser
 carrying the owner's mark: opening any page with `#sv-mine` stores it (one localStorage
