@@ -1,7 +1,9 @@
 /* holonograph.ai: reading time and scroll depth for this page's request-record entry.
  * functions/_middleware.js puts the page-view id in <meta name="sv-pv"> and loads this.
  * Sends to /api/visit (same origin): once two seconds after load, then each time the page
- * is hidden or left, how long it has been visible and in focus and how far it was scrolled.
+ * is hidden or left, how long it has been visible and in focus, how far it was scrolled and
+ * whether the visitor used the page (moved the mouse, touched, pressed a key or turned the
+ * wheel); also the first time that happens.
  * Stores nothing in a visitor's browser. Mirrors the site-visits snippet (snippet/visits.js),
  * the owner's mark included: opening a page with #sv-mine marks this browser (one
  * localStorage item, removed by #sv-mine-off), and its page views are then filed as the
@@ -33,14 +35,14 @@
   mark();
   window.addEventListener("hashchange", mark);
 
-  var shownAt = 0, visibleMs = 0, maxScroll = null;
+  var shownAt = 0, visibleMs = 0, maxScroll = null, input = 0;
   function active() { return document.visibilityState === "visible" && document.hasFocus(); }
   function tick() {
     if (shownAt) { visibleMs += Date.now() - shownAt; shownAt = 0; }
     if (active()) shownAt = Date.now();
   }
   function send() {
-    var msg = { pv: pv, ms: visibleMs, sc: maxScroll };
+    var msg = { pv: pv, ms: visibleMs, sc: maxScroll, in: input };
     if (mine) msg.m = 1;
     var body = JSON.stringify(msg);
     try { if (navigator.sendBeacon && navigator.sendBeacon("/api/visit", body)) return; } catch (e) {}
@@ -61,6 +63,15 @@
     note(Math.round((((window.scrollY || el.scrollTop || 0) + window.innerHeight) / h) * 100));
   }
   function end() { tick(); send(); }
+  // Time in focus alone doesn't show a person: an automated browser can hold a page open. A
+  // mouse move counts only with movement, since a browser also reports one for a still
+  // pointer when the page moves under it.
+  function used(e) {
+    if (input || e.isTrusted === false) return;
+    if (e.type === "pointermove" && (e.pointerType !== "mouse" || !(e.movementX || e.movementY))) return;
+    input = 1;
+    end();
+  }
 
   shownAt = active() ? Date.now() : 0;
   setTimeout(function () { scrolled(); tick(); send(); }, 2000);
@@ -69,4 +80,7 @@
   window.addEventListener("blur", tick);
   window.addEventListener("pagehide", end);
   document.addEventListener("scroll", scrolled, { capture: true, passive: true });
+  ["pointerdown", "pointermove", "keydown", "wheel", "touchstart"].forEach(function (n) {
+    window.addEventListener(n, used, { capture: true, passive: true });
+  });
 })();
