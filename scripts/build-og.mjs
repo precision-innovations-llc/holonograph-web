@@ -101,10 +101,12 @@ function rewriteTags() {
 // payloads) and /apple-touch-icon.png (180, square: iOS rounds the corners).
 export function renderIcons(base) {
   const tmp = tmpdir();
+  // Shoot at 512 and scale down: headless Chrome will not size a window as small
+  // as 16 or 180, and a mismatched viewport crops the SVG.
   const png = (src, size, out) => {
     const shot = join(tmp, `icon-${size}.png`);
     rmSync(shot, { force: true });
-    execFileSync(CHROME, ["--headless=new", "--hide-scrollbars", "--default-background-color=00000000", "--force-device-scale-factor=1", `--window-size=${size},${size}`,
+    execFileSync(CHROME, ["--headless=new", "--hide-scrollbars", "--default-background-color=00000000", "--force-device-scale-factor=1", "--window-size=512,512",
       "--timeout=8000", `--user-data-dir=${join(tmp, "og-chrome")}`, `--screenshot=${shot}`, `${base}/${src}`], { stdio: "ignore" });
     execFileSync("sips", ["-z", String(size), String(size), shot, "--out", out], { stdio: "ignore" });
     return out;
