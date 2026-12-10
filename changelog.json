@@ -6,6 +6,73 @@
   },
   "releases": [
     {
+      "track": "lens", "version": "0.51.0", "date": "2026-11-23",
+      "title": "A seam scan that follows your data across files and languages",
+      "notes": [
+        "A seam scan follows data across files, through return values, method calls, typed receivers, property writes and selection out of an array, and reports coverage per file with what it could not resolve and what was lost. One engine reads TypeScript, JavaScript, Python, C, Rust and Go, all scanned by default.",
+        "You can ask the lens what seams a change introduces: send the before and after of each file and the new seams come back ranked, each with its score, its tags and a line you can read. It writes nothing and reads nothing stored. The client ships a hook that runs this as you edit and once when you stop, holds while a new seam is unattended, and says it could not check rather than passing in silence.",
+        "Every pane shows a loading bar with its elapsed time, and the heavy reads are saved and served at whatever age they have while a fresh one is computed behind. The background views share one read of the history instead of taking one each, the snapshot list no longer downloads every snapshot to name them, and the dashboard stops polling while its tab is hidden."
+      ]
+    },
+    {
+      "track": "lens", "version": "0.50.0", "date": "2026-11-23",
+      "title": "Provenance in Explore, Lens Health in one slide-over",
+      "notes": [
+        "Explore filters events down to one declared provenance, with the count beside each one, and those counts for a surface and window are a read of their own. A count that fails reads as none rather than as zero.",
+        "The surface selector opens by agent: click one surface or check several, and a surface's judges come along with it. Deprecated surfaces are kept apart from the active ones.",
+        "Lens Health is one slide-over with summary tiles and sections that each load on their own. Pass-rate shifts read as a daily chart with the shifts marked, and availability and store say what the status is and what to do about it, with the internals folded away.",
+        "The queue puts firing findings first, then ranks a finding by the most severe of itself and its firing dependents, and compares counts only within a type. A saved view is served at whatever age it has and refreshed behind, carrying when it was computed and whether it is stale, with a marker while a fresh one replaces it; ask for a fresh read and it waits for one."
+      ]
+    },
+    {
+      "track": "lens", "version": "0.49.0", "date": "2026-11-22",
+      "title": "Findings that stay until you triage them",
+      "notes": [
+        "A finding stays in the queue until it is triaged, instead of ageing out of the read window untriaged, and each one says whether it is still firing, no longer firing, or has no data behind it. Gating reads over the findings that are open.",
+        "A judge that ran and failed to return a judgement is its own finding, with what failed and on which dimension, rather than being read as a judge that never ran. A judge whose verdict is still in flight counts as running, and a surface that stopped reports the date it went absent.",
+        "The queue is a list beside a detail pane: grouping, filtering and sorting happen on the server, you can triage a batch in one action, and the explanation for a finding sits behind a mark on its card. A cleared finding carries the count of clean calls since; you can acknowledge one, or change a decision you already recorded. Dependents are listed once, under the nearest finding upstream of them.",
+        "Evidence for a finding type with no per-call drill is served without reading the surface's events, so a model-change finding opens in a tenth of a second instead of fifteen. Marking a finding a false alarm now requires a reason."
+      ]
+    },
+    {
+      "track": "lens", "version": "0.48.0", "date": "2026-11-18",
+      "title": "Alarms and alerts, and a queue that answers at once",
+      "notes": [
+        "The attention queue has two severities: an alarm to act on and an alert to look at. A surface you declared that has gone dark is an alarm, and it is real the first time it happens. A deprecated surface going dark is not, and is held out of that stream as a retirement concern instead. Coverage conditions are now a lane and a tag rather than a severity, and the response carries its own counts.",
+        "A rarely exercised surface no longer takes a row of its own. That signal rides the findings the surface does carry, as a tag with the number of observations seen and the number needed.",
+        "The queue and the trust reads serve from a derivation held in memory, so filtering by type, severity or state, searching, sorting and paging answer in well under a second where they used to cost tens of seconds. Every judgment of an event now reads inline in the inspector, one card per judge, instead of one correlated judge and a hunt through filters.",
+        "Several instances of one lens coordinate instead of racing: judge ownership and judge scheduling are held on the durable store and recovered after a process crash, derived views invalidate across instances, automatic retention runs bind to the same claim, and admission to a shared quota is atomic across writers."
+      ]
+    },
+    {
+      "track": "lens", "version": "0.47.0", "date": "2026-11-11",
+      "title": "Reused output and uninstrumented calls, read from the run",
+      "notes": [
+        "Within a run, the lens shows where one call's output reappears in a slot of a later call's prompt, and which observed call sites sit on no seam map at all. Both arrive in the dashboard as evidence you triage, Reused output and Uninstrumented call, with the evidence on the row; neither flags anything on its own.",
+        "Stamp one run id across a run's calls and the read groups by it instead of falling back to the correlation. An uninstrumented-call row is judged only against the map of the build its event came from, so a line that moved between builds is left unjudged rather than reported as a shadow surface.",
+        "An agent that calls over HTTP can opt in to sending its prompt with the call, so the reused-output read covers it too. It is off by default, because the prompt is sensitive.",
+        "A contract read serves its body and its version id from the same active pointer, so an instance that did not handle the write no longer answers with a new version id stamped on the old body."
+      ]
+    },
+    {
+      "track": "lens", "version": "0.46.0", "date": "2026-11-10",
+      "title": "Scan keys that match where your agent runs",
+      "notes": [
+        "A scan can run against your repository and have its keys rewritten to the path the agent actually runs from, so the seam map joins your call records without an absolute-path scan losing the cross-file links.",
+        "The scan follows a value written into a local object and read back out of it, so a seam behind that indirection is no longer missed, and an anonymous asynchronous call site now resolves to its own frame.",
+        "A profiled model's minimum output allowance applies on every call, not only on one the lens rewrote, and the call record attests where it raised a cap."
+      ]
+    },
+    {
+      "track": "lens", "version": "0.45.0", "date": "2026-11-08",
+      "title": "Served options, exchange edges, and scans the lens runs itself",
+      "notes": [
+        "Every call records the options the vendor was actually served next to the ones you asked for, and the read reconciles them one option at a time, so a setting that was quietly dropped reads as a difference rather than as silence. Mediated calls over HTTP echo the same fields back onto the event.",
+        "An exchange edge names the agent on each end from that agent's own declaration, and flags a hop that left but never arrived, and a hop whose caller and receiver turn out to be the same agent.",
+        "You can hand your source to the lens and it runs the seam scan in process: it either stores the map under your own source or returns the records without writing anything. The response lists the places where an interpreted value reaches a prompt."
+      ]
+    },
+    {
       "track": "sdk", "version": "0.20.0", "date": "2026-11-06",
       "title": "The pending-verdict contract",
       "notes": [
