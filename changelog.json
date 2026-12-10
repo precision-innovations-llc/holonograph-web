@@ -6,6 +6,79 @@
   },
   "releases": [
     {
+      "track": "sdk", "version": "0.29.0", "date": "2026-12-02",
+      "title": "A seam hook, failed calls on the record, and your own resource attributes",
+      "notes": [
+        "The package ships a command you can run from your editor's hooks: it checks the seams a change introduces as you edit, holds once at the end of a turn while a new seam is unattended, and can dry-scan a whole repository without writing anything. If it cannot reach the lens it says the seams were not checked and why, rather than passing in silence.",
+        "When a call fails before any response, the client records one event for it under its own provenance and then rethrows your original error untouched. It is kept out of the default reads, so a failure is on the record without moving your pass rates. If you send traces elsewhere as well, the failure reaches your tracing even when the lens never saw the call.",
+        "Set your own resource attributes on the traces the client emits and they are merged into the span, so each agent arrives under its own service name instead of a shared default."
+      ]
+    },
+    {
+      "track": "sdk", "version": "0.28.0", "date": "2026-11-12",
+      "title": "Request capture takes effect over HTTP",
+      "notes": [
+        "captureRawRequest, added in 0.27.0, now takes effect on a call mediated over HTTP: set it and the request is attached to the event. On that path it was accepted and did nothing, so a surface you had opted in stayed uncovered."
+      ]
+    },
+    {
+      "track": "sdk", "version": "0.27.0", "date": "2026-11-12",
+      "title": "Opt in to sending the request",
+      "notes": [
+        "captureRawRequest sends the request itself with the call, so the reads that compare one call's output against a later call's prompt can cover your agent. It is off by default and stays off unless you set it: the request is your prompt. Turn it on for the surfaces you want watched and leave it off for the rest.",
+        "Types for the two findings those reads produce, reused output and an uninstrumented call, and the two sources they arrive under.",
+        "An event made over HTTP carries the note that a call's output allowance was raised, the same as a call made directly."
+      ]
+    },
+    {
+      "track": "sdk", "version": "0.26.0", "date": "2026-11-11",
+      "title": "Prompt sinks in the scan response",
+      "notes": [
+        "The scan response is typed with the places it found where an interpreted value reaches a prompt.",
+        "A scan run against your repository can have its keys rewritten to the path the agent actually runs from, so the result joins your call records.",
+        "Where a call had its output allowance raised, the event says so."
+      ]
+    },
+    {
+      "track": "sdk", "version": "0.25.0", "date": "2026-11-10",
+      "title": "Hand your source to the scan endpoint",
+      "notes": [
+        "Types for a scan you ask for directly: the files you send, the response, and the coverage it reports back, including what it could not resolve.",
+        "The limits are published constants, so you can size a request before you make it rather than discovering a ceiling at the endpoint."
+      ]
+    },
+    {
+      "track": "sdk", "version": "0.24.0", "date": "2026-11-09",
+      "title": "Served options on mediated calls",
+      "notes": [
+        "When you mediate a call over HTTP, the options the vendor was actually served come back with the response and the client merges them onto the event, so a setting that was quietly changed or dropped is on the record instead of being invisible."
+      ]
+    },
+    {
+      "track": "sdk", "version": "0.23.0", "date": "2026-11-09",
+      "title": "The observed-config contract",
+      "notes": [
+        "Types for the options a vendor was actually served next to the ones you asked for, the per-option comparison between them, and the record of a tool choice that was rewritten on the way through.",
+        "Reporting a seam path no longer needs a model identifier. There is no model behind it, so the client sends none and the call stops failing the vendor and version check."
+      ]
+    },
+    {
+      "track": "sdk", "version": "0.22.0", "date": "2026-11-08",
+      "title": "A seam path recorded across agents",
+      "notes": [
+        "recordSeamPath reports a sighting of one agent's work arriving at another, end to end, so a hop that leaves your process is on the record rather than inferred."
+      ]
+    },
+    {
+      "track": "sdk", "version": "0.21.0", "date": "2026-11-07",
+      "title": "Stamped hops and call-site provenance",
+      "notes": [
+        "stampSeamPath marks a hop that leaves one agent and arrives at another: the caller side mints the token for that hop, the receiver side echoes the one it was handed, and passing the stamp to reportOutcome as exchange records the edge. A token you supply yourself is ignored, so the two ends match only on a token the lens minted.",
+        "Carry the token across the hop yourself and both boundaries line up; declare the hop without one and it is still recorded, graded on the declaration alone.",
+        "A tool call can be sent as strict, calls carry where they came from, and the types for stamps, exchange facts and edges ship with them."
+      ]
+    },
+    {
       "track": "lens", "version": "0.51.0", "date": "2026-11-23",
       "title": "A seam scan that follows your data across files and languages",
       "notes": [
