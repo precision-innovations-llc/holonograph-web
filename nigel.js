@@ -71,7 +71,16 @@
   /* The N is always there. It used to fade in once the hero scrolled away, which
      meant the one thing on the page inviting you to talk to him was missing at the
      exact moment you landed. It hides only while the panel itself is open. */
-  function updateFab() { fab.classList.toggle('show', !open); }
+  function updateFab() {
+    fab.classList.toggle('show', !open);
+    /* Docked and open, the panel already occupies its berth beside the lens, so
+       the floating button is redundant chrome sitting over the page. Docked and
+       CLOSED, the FAB is still the only way back, so it stays. */
+    fab.classList.toggle(
+      'docked-hidden',
+      open && document.documentElement.classList.contains('nigel-docked')
+    );
+  }
 
   /* GA4 intent events. What a visitor did, never what they typed: an open, and the
      number of each message within the page. `how` says what opened the panel;
@@ -137,6 +146,78 @@
     window.addEventListener('scroll', maybeAutoOpen, { passive: true });
     window.addEventListener('resize', maybeAutoOpen, { passive: true });
     maybeAutoOpen();
+  }
+
+  /* ── Docking beside the pinned lens stage (homepage only) ───────────────────
+     While the lens stage is on screen, Nigel takes the empty .lens-dock column
+     beside the dashboard rather than floating over it. The panel is never moved
+     in the DOM and never leaves `position:fixed`; it only adopts the dock's rect
+     through four custom properties, so docking and undocking are one class and
+     there is no state to restore. Every other Nigel behaviour — open, close,
+     Escape, the FAB, auto-open, send — is untouched by this.
+
+     The dock is display:none below 861px (no iframe to sit beside), so this whole
+     block idles on phones and on every page that has no stage. */
+  var dock = document.getElementById('lens-dock');
+  if (dock) {
+    var root = document.documentElement;
+    var stage = document.getElementById('lens-stage');
+    var isDocked = false;
+    var lastRect = '';
+
+    var applyDock = function () {
+      /* display:none (mobile) reports a zero box: never dock there. */
+      var visible = dock.offsetWidth > 0 || dock.offsetHeight > 0;
+      var r = visible ? dock.getBoundingClientRect() : null;
+      var vh = window.innerHeight || document.documentElement.clientHeight || 800;
+      /* Dock while the berth is genuinely on screen, with a margin at each edge so
+         the panel does not flicker in and out as it grazes the fold. A proportional
+         band does NOT work here: at 861–1059px the dock stacks BELOW the frame, so
+         it enters the viewport low down, and a `top < 0.7 * vh` test never fired at
+         960px (measured: dock top 735 against a 630 threshold). Fixed insets key on
+         "is there a usable amount of the berth visible", which is the real question
+         and is the same question in both layouts. */
+      var want = !!r && r.bottom > 80 && r.top < vh - 120;
+
+      if (want && r) {
+        /* Write only on change. This is what makes a plain scroll handler cheap
+           enough to run without rAF: while the stage is pinned the rect is
+           constant, so the common case is a compare and nothing else. */
+        var key = Math.round(r.top) + ':' + Math.round(r.left) + ':' +
+                  Math.round(r.width) + ':' + Math.round(r.height);
+        if (key !== lastRect) {
+          lastRect = key;
+          root.style.setProperty('--ndock-top', Math.round(r.top) + 'px');
+          root.style.setProperty('--ndock-left', Math.round(r.left) + 'px');
+          root.style.setProperty('--ndock-w', Math.round(r.width) + 'px');
+          root.style.setProperty('--ndock-h', Math.round(r.height) + 'px');
+        }
+      }
+      if (want !== isDocked) {
+        isDocked = want;
+        root.classList.toggle('nigel-docked', want);
+        /* Docked AND open, the panel is already on screen and the FAB is just
+           chrome over the page. Closed, the FAB is the only way back. */
+        updateFab();
+      }
+      if (stage) {
+        var sr = stage.getBoundingClientRect();
+        var cs = window.getComputedStyle(stage);
+        var pinned = cs.position === 'sticky' &&
+          Math.abs(sr.top - (parseFloat(cs.top) || 0)) < 2;
+        stage.classList.toggle('is-pinned', pinned);
+      }
+    };
+
+    /* Deliberately NOT rAF-throttled. rAF does not run in a background tab, which
+       leaves the dock state stale and, worse, silently untestable in any headless
+       or hidden-pane harness. The change-guard above makes the steady state a
+       string compare, so a direct passive listener is the cheaper contract. */
+    window.addEventListener('scroll', applyDock, { passive: true });
+    window.addEventListener('resize', applyDock, { passive: true });
+    applyDock();
+    /* The stage's height depends on the lazy iframe having laid out. */
+    window.addEventListener('load', applyDock);
   }
 
   /* Restore the conversation on every page load. The transcript is server-side and

@@ -16,6 +16,37 @@
   display:flex;flex-direction:column;overflow:hidden;opacity:0;transform:translateY(16px) scale(.96);pointer-events:none;
   transition:opacity var(--anim-dur) var(--anim-ease), transform var(--anim-dur) var(--anim-ease)}
 .nigel.open{opacity:1;transform:none;pointer-events:auto}
+
+/* ── Docked mode ───────────────────────────────────────────────────────────────
+   While the homepage lens stage is pinned, Nigel takes the berth beside the
+   dashboard instead of floating over it. The panel is NOT re-parented — moving a
+   live node risks the transcript and the composer's focus/IME — it stays exactly
+   where it is in the DOM and in `position:fixed`, and simply adopts the rect of
+   the empty .lens-dock column, which nigel.js mirrors into these custom
+   properties. Undocking is removing one class, so there is no state to unwind.
+
+   Everything else about him is untouched: open/close, the FAB, Escape, the
+   auto-open, and the send path all behave identically docked or floating. */
+.nigel-docked .nigel{
+  top:var(--ndock-top);left:var(--ndock-left);
+  width:var(--ndock-w);height:var(--ndock-h);
+  right:auto;bottom:auto;max-width:none;
+  box-shadow:0 40px 90px -40px rgba(23,22,29,.45)}
+/* Docked, the body is the flexible middle of a full-height column rather than a
+   capped bubble, so a long answer scrolls inside the panel instead of growing it. */
+.nigel-docked .nigel-body{max-height:none;flex:1 1 auto;min-height:0}
+/* The FAB is the way back to a CLOSED panel. Docked and open, the panel is already
+   on screen, so the button is redundant chrome sitting over the page. The FAB is
+   written BEFORE the panel in the markup, so no sibling selector can reach it from
+   `.nigel.open` — nigel.js sets this class instead. */
+.nigel-fab.docked-hidden{opacity:0;transform:translateY(8px) scale(.9);pointer-events:none}
+
+@media (prefers-reduced-motion:no-preference){
+  .nigel{transition:opacity var(--anim-dur) var(--anim-ease),
+                    transform var(--anim-dur) var(--anim-ease),
+                    top .3s var(--anim-ease), left .3s var(--anim-ease),
+                    width .3s var(--anim-ease), height .3s var(--anim-ease)}
+}
 .nigel-head{display:flex;align-items:center;gap:11px;padding:13px 15px;border-bottom:1px solid var(--line);background:var(--paper)}
 .nigel-av{width:34px;height:34px;border-radius:50%;background:linear-gradient(140deg,var(--iris),#8b6dff);color:#fff;display:flex;align-items:center;justify-content:center;font-weight:600;font-size:15px;flex:none}
 .nigel-id b{font-size:14px;display:block;line-height:1.1}
