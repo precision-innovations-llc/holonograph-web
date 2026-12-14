@@ -46,9 +46,9 @@
   }
 }
 </script>
-<link rel="stylesheet" href="/site-v6.css?v=2">
+<link rel="stylesheet" href="/site-v6.css?v=3">
 <link rel="stylesheet" href="/mobilenav.css?v=2">
-<link rel="stylesheet" href="/nigel.css?v=10">
+<link rel="stylesheet" href="/nigel.css?v=11">
 </head>
 <body>
 <a class="skip" href="#main">Skip to content</a>
@@ -150,15 +150,28 @@
     </div>
   </section>
 
-  <section class="demo bg-b" id="lens" data-reveal>
+  <!-- NO data-reveal on this section. The reveal applies `transform:translateY(18px)`
+       until `.is-in` lands, and a transformed ancestor breaks `position:sticky` for
+       everything inside it — which would make the pinned stage depend on an
+       animation having fired. The reveal moves to the intro, which is the only part
+       that wanted it anyway. -->
+  <section class="demo bg-b" id="lens">
     <div class="wrap">
-      <div class="demo-intro">
+      <div class="demo-intro" data-reveal>
         <p class="sec-eyebrow"><span class="dot"></span>See under Nigel&rsquo;s hood</p>
         <h2>Talk to Nigel and watch his lens</h2>
       </div>
-      <div class="dw-frame" id="lens-view" data-nigel-autoopen>
-        <div class="dw-chrome"><span class="dots"><i></i><i></i><i></i></span><span class="live"><span class="pulse"></span>LIVE</span></div>
-        <iframe class="dw-iframe" src="https://nigel-lens-public-98022099798.us-central1.run.app/dashboard/?embed=1#explore" title="Holonograph Lens Dashboard · Explore" loading="lazy"></iframe>
+      <div class="lens-stage" id="lens-stage">
+        <div class="dw-frame" id="lens-view" data-nigel-autoopen>
+          <div class="dw-chrome"><span class="dots"><i></i><i></i><i></i></span><span class="live"><span class="pulse"></span>LIVE</span></div>
+          <iframe class="dw-iframe" src="https://nigel-lens-public-98022099798.us-central1.run.app/dashboard/?embed=1#explore" title="Holonograph Lens Dashboard · Explore" loading="lazy"></iframe>
+        </div>
+        <!-- Nigel's berth while the stage is pinned. Deliberately EMPTY: the panel is
+             never re-parented into it (that would risk the live transcript and the
+             composer's focus), it only mirrors this element's rect. So the column is
+             reserved space, and the guarantee it buys is that the panel cannot land
+             on top of the lens it is asking you to watch. -->
+        <div class="lens-dock" id="lens-dock" aria-hidden="true"></div>
       </div>
       <div class="demo-mobile">
         <p style="font-size:17px;font-weight:500">The live readout runs best on desktop.</p>
@@ -210,8 +223,8 @@
     </div>
   </div>
 </footer>
-<script src="/site-v6.js?v=2"></script>
-<script src="/nigel.js?v=18"></script>
+<script src="/site-v6.js?v=3"></script>
+<script src="/nigel.js?v=19"></script>
 <script src="/mobilenav.js?v=2"></script>
 <script type="module" src="/holon-light.js?v=15"></script>
 </body>

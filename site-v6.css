@@ -8,8 +8,15 @@
     --anim-dur:.62s; --anim-ease:cubic-bezier(.2,.8,.2,1); --anim-stagger:.15s; --anim-draw:.7s;
   }
   *{box-sizing:border-box;margin:0}
+  /* `overflow-x` here exists to stop the hero's decorative stage from widening the
+     page. It used to be `hidden`, which quietly makes BODY its own scroll container
+     — and a scroll container breaks `position:sticky` for everything inside it, so
+     the pinned lens stage resolved to `position:sticky` and then refused to pin.
+     `clip` does the same visual job WITHOUT creating a scroll container, so sticky
+     works. The `hidden` fallback is kept first for engines without `clip` (Safari
+     <16): there the stage simply behaves as it did before, laid out in flow. */
   body{background:var(--paper);color:var(--ink);font-family:var(--sans);line-height:1.6;
-    -webkit-font-smoothing:antialiased;overflow-x:hidden}
+    -webkit-font-smoothing:antialiased;overflow-x:hidden;overflow-x:clip}
   .wrap{max-width:1180px;margin:0 auto;padding:0 clamp(20px,4vw,44px);position:relative;z-index:2}
   .skip{position:absolute;left:-9999px;top:0;z-index:200;background:var(--iris);color:#fff;padding:10px 16px;border-radius:0 0 8px 0;text-decoration:none;font-size:14px}
   .skip:focus{left:0}
@@ -200,6 +207,61 @@
   @media (prefers-reduced-motion:reduce){ .dw-chrome .live .pulse{animation:none} }
   .dw-iframe{display:block;width:100%;height:760px;border:0;background:#0c0c12}
 
+  /* ── the pinned lens stage (>=1060px) ──────────────────────────────────────
+     The demo section becomes a short scroll TRACK with a sticky stage inside it,
+     so while the visitor is reading the lens the page parks itself and the two
+     scrollers stop competing. This is sticky, not scroll-jacking: the wheel, the
+     keyboard, the scrollbar and Back all keep their ordinary meaning, and the
+     stage releases on its own when the track runs out.
+
+     The dashboard sizes to the VIEWPORT rather than a fixed 760px, which is the
+     real-estate half of the fix: at 900px tall the old frame was taller than the
+     window could ever show, so the dashboard was never fully visible. */
+  @media (min-width:1060px){
+    .demo{--stage-h:min(760px, calc(100vh - 132px));
+      /* track = the stage plus the travel it stays pinned for. Short on purpose:
+         a long dead track reads as a broken page, not a considered pause. */
+      padding-bottom:0}
+    /* The TRACK lives here, as padding on the containing block — NOT as a margin on
+       the sticky element. A sticky element's constraint rectangle is its containing
+       block's padding box INSET BY ITS OWN MARGINS, so `margin-bottom:46vh` on the
+       stage does the exact opposite of what it looks like: it pulls the constraint
+       rect UP by 46vh and shortens the pin. Measured, that left ~90px of travel and
+       the stage read as not sticking at all. Padding on .wrap extends the rect
+       instead, which is the behaviour the track wants. */
+    .demo .wrap{padding-bottom:calc(46vh + clamp(56px,10vh,120px))}
+    /* The stage breaks out WIDER than the 1180px text column. Inside the column the
+       344px berth came straight out of the dashboard (measured: the frame fell from
+       1090px to 720px), which would have spent the real estate this change exists to
+       recover. Breaking out gives Nigel his own column and still leaves the frame
+       roughly its old width. Horizontal margins are safe on a sticky element — only
+       margin-top/bottom inset the vertical constraint rect. */
+    .lens-stage{position:sticky;top:84px;display:grid;
+      grid-template-columns:minmax(0,1fr) 344px;gap:clamp(18px,2vw,26px);align-items:stretch;
+      width:min(1480px, calc(100vw - 64px));
+      margin-left:calc((100% - min(1480px, 100vw - 64px)) / 2)}
+    .lens-stage .dw-frame{max-width:none;height:var(--stage-h);display:flex;flex-direction:column;margin:0}
+    .lens-stage .dw-chrome{flex:none}
+    .lens-stage .dw-iframe{flex:1 1 auto;height:auto;min-height:0}
+    .lens-dock{height:var(--stage-h);min-width:0}
+    /* The stage announces itself when it parks: the frame lifts and the rule
+       brightens. Without a visible change the pin reads as the page having
+       frozen. */
+    .lens-stage.is-pinned .dw-frame{border-color:#2b2838;
+      box-shadow:0 64px 140px -54px rgba(23,22,29,.62),0 10px 34px -16px rgba(95,61,220,.28)}
+  }
+  @media (min-width:1060px) and (prefers-reduced-motion:no-preference){
+    .lens-stage .dw-frame{transition:box-shadow .35s var(--anim-ease),border-color .35s var(--anim-ease)}
+  }
+
+  /* 861–1059px: too narrow for a column beside the dashboard, so the dock sits
+     BELOW the frame instead. Still no overlap — the panel mirrors whichever
+     position the dock is actually in. */
+  @media (min-width:861px) and (max-width:1059px){
+    .lens-stage{display:block}
+    .lens-dock{height:360px;margin:20px auto 0;max-width:344px}
+  }
+
   /* ── footer ── */
   .site-footer{border-top:1px solid var(--line);background:linear-gradient(180deg, var(--paper), #f0eef6);position:relative;z-index:2}
   .footer-grid{display:grid;grid-template-columns:1.5fr 1fr 1fr 1fr;gap:clamp(28px,4vw,60px);padding:clamp(48px,7vh,80px) 0 clamp(30px,4vh,42px)}
@@ -229,6 +291,7 @@
     .col-text{max-width:100%}
     .sec-pad{padding:52px 0}
     .dw-frame{display:none}
+    .lens-dock{display:none}   /* no frame to sit beside: Nigel stays the floating FAB panel */
     .demo-mobile{display:block}
     .footer-grid{grid-template-columns:1fr 1fr;gap:32px 24px}
     .f-brand{grid-column:1 / -1}

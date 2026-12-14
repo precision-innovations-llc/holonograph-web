@@ -585,3 +585,20 @@ window.HOLO_ANIM={ dur:620, ease:'cubic-bezier(.2,.8,.2,1)', stagger:150, draw:7
     });
   },250);
 })();
+
+/* ── Local lens, for developing the embed ──────────────────────────────────────
+   On localhost the lens iframe points at a dashboard served from
+   packages/dashboard/src (launch.json "lens-dashboard", port 8099) instead of the
+   deployed service. Without this the local site frames the DEPLOYED dashboard, so
+   any change to the embed — scroll containment, the app shell, the slide-over —
+   looks like it has done nothing, because the thing on screen is the old build.
+   Same precedent as nigel.js switching its ENDPOINT on localhost. Production is
+   untouched: off localhost this block does not run. */
+(function () {
+  if (!/^(localhost|127\.0\.0\.1)$/.test(location.hostname)) return;
+  if (location.search.indexOf('deployedlens') !== -1) return;  // ?deployedlens=1 to compare
+  var f = document.querySelector('.dw-iframe');
+  if (!f) return;
+  var port = (location.search.match(/lensport=(\d+)/) || [])[1] || '8099';
+  f.src = 'http://localhost:' + port + '/?embed=1&mock=true#explore';
+})();
