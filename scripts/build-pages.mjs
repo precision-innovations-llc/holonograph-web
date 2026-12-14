@@ -163,7 +163,7 @@ function head(route) {
   }
   h.push(`<link rel="stylesheet" href="/site-v6.css?v=${ASSET_V}">`);
   h.push('<link rel="stylesheet" href="/mobilenav.css?v=2">');
-  h.push('<link rel="stylesheet" href="/nigel.css?v=11">');
+  h.push('<link rel="stylesheet" href="/nigel.css?v=12">');
   return h.join("\n");
 }
 
@@ -185,7 +185,7 @@ ${links(view[route], route)}
 
 ${links(footer, route)}
 <script src="/site-v6.js?v=${ASSET_V}"></script>
-<script src="/nigel.js?v=19"></script>
+<script src="/nigel.js?v=20"></script>
 <script src="/mobilenav.js?v=2"></script>
 ${isHome ? '<script type="module" src="/holon-light.js?v=15"></script>\n' : ""}</body>
 </html>

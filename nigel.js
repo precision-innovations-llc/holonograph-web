@@ -163,6 +163,7 @@
     var root = document.documentElement;
     var stage = document.getElementById('lens-stage');
     var isDocked = false;
+    var moveTimer = 0;
     var lastRect = '';
 
     var applyDock = function () {
@@ -195,6 +196,17 @@
       }
       if (want !== isDocked) {
         isDocked = want;
+        /* Ease the panel ONLY across the handoff. The dock rect is mirrored from a
+           live element, so a standing transition on top/left/width/height makes the
+           panel lag the dock on every scroll frame; see the comment on
+           `.nigel-dock-move` in nigel.css. The class goes on for the length of the
+           move and comes straight off, so taking the berth and leaving it are the
+           only animated moments. */
+        root.classList.add('nigel-dock-move');
+        clearTimeout(moveTimer);
+        moveTimer = setTimeout(function () {
+          root.classList.remove('nigel-dock-move');
+        }, 340);
         root.classList.toggle('nigel-docked', want);
         /* Docked AND open, the panel is already on screen and the FAB is just
            chrome over the page. Closed, the FAB is the only way back. */
