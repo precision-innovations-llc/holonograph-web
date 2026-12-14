@@ -43,6 +43,20 @@
 
 @media (prefers-reduced-motion:no-preference){
   .nigel{transition:opacity var(--anim-dur) var(--anim-ease),
+                    transform var(--anim-dur) var(--anim-ease)}
+  /* The docked rect is MIRRORED from a live element, so top/left/width/height can
+     change on any scroll frame — and a transition on them makes the panel CHASE the
+     dock instead of holding station with it. The stage parks at 84px, but docking
+     engages some 700px of scroll before it does, so an eased follower spends that
+     whole stretch trailing and settling behind a 760px-tall panel. That is the
+     opposite of the problem this change exists to solve.
+
+     So the easing is scoped to the one moment that wants it: nigel.js adds
+     `.nigel-dock-move` for the length of the move when the panel takes the berth
+     or leaves it, and the panel tracks the dock exactly at every other moment.
+     Arrival and departure read as one smooth move; scrolling reads as the panel
+     being part of the stage, because it is pinned to it. */
+  .nigel-dock-move .nigel{transition:opacity var(--anim-dur) var(--anim-ease),
                     transform var(--anim-dur) var(--anim-ease),
                     top .3s var(--anim-ease), left .3s var(--anim-ease),
                     width .3s var(--anim-ease), height .3s var(--anim-ease)}
