@@ -97,6 +97,7 @@
         <li><span class="s-num">25</span><a href="./outcome-delivery" class="s-ttl">Outcome delivery</a></li>
         <li><span class="s-num">26</span><a href="./compaction" class="s-ttl">Compaction &amp; husking</a></li>
         <li><span class="s-num">27</span><a href="./dashboard" class="s-ttl">The dashboard</a></li>
+        <li><span class="s-num">28</span><a href="./running-the-lens" class="s-ttl">Running the lens</a></li>
       </ol>
     </aside>
 
@@ -124,7 +125,7 @@
             <tbody>
               <tr><td>Source scan</td><td>Evidence producer</td><td>A candidate interpretation edge, as structural facts</td></tr>
               <tr><td>Interpretation gate</td><td>Semantic adjudication</td><td>A typed disposition</td></tr>
-              <tr><td>Registration</td><td>Declaration</td><td>A surface on the append-only record</td></tr>
+              <tr><td>Registration</td><td>Declaration</td><td>An entry in the seam registry, filed under one reserved surface</td></tr>
               <tr><td>Run-time producer</td><td>Viability measurement</td><td>Soak findings on live traffic</td></tr>
               <tr><td>Authority state</td><td>Consumer</td><td>The per-surface reading over all of the above</td></tr>
             </tbody>
@@ -171,11 +172,10 @@
         </p>
 
         <ul>
-          <li><code>coverage.status</code>: the overall coverage state for the scanned unit.</li>
-          <li><code>coverage.supported_constructs</code>: the language constructs the front end actually handles.</li>
-          <li><code>coverage.unresolved_edges</code>: edges the taint could not fully follow.</li>
-          <li><code>coverage.unparsed</code>: code the front end could not parse.</li>
-          <li><code>coverage.dynamic_escape</code>: points where dynamic dispatch, reflection or serialization broke the path.</li>
+          <li><code>coverage.complete</code>, <code>coverage.partial</code>, <code>coverage.unparsed</code>: how many files were read fully, in part, or not at all.</li>
+          <li><code>coverage.unresolvedEdges</code> and <code>coverage.unresolvedReasons</code>: how many paths could not be followed, and why.</li>
+          <li><code>coverage.files</code>: the same per file, with the line where each trail was lost.</li>
+          <li><code>notScanned</code>: files sent and not scanned, each with its reason, such as a language the scanner does not read.</li>
         </ul>
 
         <p>
@@ -200,11 +200,124 @@
         <h2 id="how-to-use-it">How to use it</h2>
 
         <ul>
-          <li>Scan a repository and push its seams to the lens, or run the hook so a seam is reported into the session that wrote it.</li>
-          <li><code>--propose-sinks</code> and <code>--propose-skips</code> mechanically propose candidates for the authority-sink and skip-path lists rather than asking you to author them cold.</li>
-          <li>Accepted declarations are honored: a seam you declare drops from the lens as well as from the scan.</li>
-          <li>Each reported seam names the authority sink it reaches, so the choice is to declare it or restructure around it.</li>
+          <li>While you build, run the hook. It reports the seams a change introduces into the session that wrote them.</li>
+          <li>When you deploy, send the source to the lens. It scans it and keeps the map that run-time calls are joined to.</li>
+          <li>Each reported seam names the authority sink it reaches, so the choice is to declare the surface or restructure around it.</li>
         </ul>
+
+        <p>
+          The scanner runs inside the lens. It parses your source and never runs it. These routes need an operator token; the agent&rsquo;s token gets <code>403</code>. See <a href="./running-the-lens">Running the lens</a>.
+        </p>
+
+        <h3 id="check-a-change-as-you-build">Check a change as you build</h3>
+
+        <p>
+          <code>@holonograph/client</code> ships a command, <code>holonograph-seam-hook</code>. It reads the change from git, sends only the changed files to your lens, and prints the decision seams the change introduced. Each is reported once per session.
+        </p>
+
+        <div class="guide-table-wrap">
+          <table class="guide-table">
+            <thead><tr><th>Mode</th><th>When it runs</th><th>What it does</th></tr></thead>
+            <tbody>
+              <tr><td><code>--mode=edit</code></td><td>After each edit</td><td>Adds new seams to the coding agent&rsquo;s context. Never blocks.</td></tr>
+              <tr><td><code>--mode=stop</code></td><td>When the agent finishes a turn</td><td>Holds the finish once, with the list. A second stop goes through.</td></tr>
+              <tr><td><code>--mode=full</code></td><td>When you run it, or in CI</td><td>Scans the whole repository and lists every decision seam. Stores nothing. Exits <code>1</code> if the scan could not run. <code>--json</code> prints the raw result.</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <p>For Claude Code, in <code>.claude/settings.json</code>:</p>
+
+        <pre><code>{
+  "hooks": {
+    "PostToolUse": [
+      {
+        "matcher": "Edit|Write",
+        "hooks": [{ "type": "command", "command": "npx holonograph-seam-hook --mode=edit" }]
+      }
+    ]
+  }
+}</code></pre>
+
+        <div class="guide-table-wrap">
+          <table class="guide-table">
+            <thead><tr><th>Setting</th><th>Meaning</th></tr></thead>
+            <tbody>
+              <tr><td><code>HOLONOGRAPH_ENDPOINT</code></td><td>The address of your lens. Required.</td></tr>
+              <tr><td><code>HOLONOGRAPH_TOKEN</code></td><td>An operator token.</td></tr>
+              <tr><td><code>HOLONOGRAPH_RUN_MODE</code></td><td>Defaults to <code>local_dev</code>.</td></tr>
+              <tr><td><code>HOLONOGRAPH_SEAM_CONTRACT</code> or <code>--contract=</code></td><td>The file describing your repository&rsquo;s structure to the scanner. Defaults to <code>holonograph.surface-contract.json</code> at the root, when there is one.</td></tr>
+              <tr><td><code>HOLONOGRAPH_SEAM_HOOK_LOG</code></td><td>A file to append one line per run to.</td></tr>
+              <tr><td><code>--base=</code></td><td>The git ref to compare with. Defaults to <code>HEAD</code>.</td></tr>
+              <tr><td><code>--timeout-ms=</code></td><td>How long to wait for the lens. Defaults to 15 seconds, or 2 minutes for a full scan.</td></tr>
+              <tr><td><code>--key-prefix=</code></td><td>Put in front of every returned file name.</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <p>
+          If the lens cannot be reached, is too slow, or refuses, the hook says the seams were not checked and why, and the session carries on.
+        </p>
+
+        <h3 id="check-a-change-over-the-api">Check a change over the API</h3>
+
+        <pre><code>POST /lens/builder-seams/change
+Authorization: Bearer &lt;operator token&gt;
+x-holonograph-run-mode: local_dev
+Content-Type: application/json
+
+{
+  "files": [
+    {
+      "path": "src/router.ts",
+      "before": "&lt;the whole file before&gt;",
+      "after": "&lt;the whole file after&gt;"
+    }
+  ]
+}</code></pre>
+
+        <p>
+          Leave out <code>before</code> for a new file and <code>after</code> for a deleted one. The answer lists the seams the change introduced in <code>added</code>, most important first, each with its <code>file</code>, <code>line</code>, <code>band</code>, <code>tags</code> and a readable <code>text</code>. Nothing is read from the store or written to it.
+        </p>
+
+        <p>
+          Read <code>newUnresolved</code> too. It counts the paths in the change the scanner could not follow, so an empty <code>added</code> with a number there is not an all-clear.
+        </p>
+
+        <h3 id="keep-the-map-current">Keep the map current</h3>
+
+        <pre><code>POST /lens/builder-seams/scan
+Authorization: Bearer &lt;operator token&gt;
+x-holonograph-run-mode: production
+Content-Type: application/json
+
+{
+  "commit": "4f1c2ab",
+  "keyPrefix": "/workspace/",
+  "files": [
+    { "path": "src/router.ts", "content": "&lt;the whole file&gt;" }
+  ]
+}</code></pre>
+
+        <p>
+          Send the whole source each time you deploy: the result replaces the previous map. File names must match the paths your agent runs from, or calls will not join to seams. <code>keyPrefix</code> adds to every stored name after the scan, and <code>pathPrefix</code> removes from the names you sent before it.
+        </p>
+
+        <p>
+          The answer is <code>202</code> with the counts and the coverage. Add <code>"ingest": false</code> to scan without storing: then it is <code>200</code> and includes the seams themselves. Either way <code>promptSinks</code> lists the places where an interpreted value reaches a prompt. Those are never stored, so this answer is the only place they appear.
+        </p>
+
+        <div class="guide-table-wrap">
+          <table class="guide-table">
+            <thead><tr><th></th><th>What the scanner takes</th></tr></thead>
+            <tbody>
+              <tr><td>Languages</td><td>TypeScript, JavaScript, Python, C, Rust, Go. Anything else is listed in <code>notScanned</code>.</td></tr>
+              <tr><td>Files per request</td><td>20,000</td></tr>
+              <tr><td>One file</td><td>2 MB</td></tr>
+              <tr><td>One request</td><td>128 MB</td></tr>
+            </tbody>
+          </table>
+        </div>
 
         <h2 id="soak-the-run-time-half">Soak: the run-time half</h2>
 
@@ -280,11 +393,11 @@
         <pre><code>GET /lens/seam-call-analysis?since=2026-10-01T00:00:00Z</code></pre>
 
         <p>
-          Over those observations: the judge fail-rate on calls where a seam node appears against the rest of the panel, per node, with the family under false-discovery control. A row reads the seam as a whole or conditions on one resolved arm.
+          Over those observations: the judge fail-rate on calls where a seam node appears against the rest of the panel, per node, with the result adjusted for how many seams were tested at once. A row reads the seam as a whole or conditions on one resolved arm.
         </p>
 
         <p>
-          Each association is then conditioned on a confound, the model, the version or the input cohort, and carries the verdict: <code>robust</code> where it survives within the strata, <code>sampling-confound</code> where it collapses once the confound is held constant, <code>insufficient</code> where the stratified cells are too thin to say. The last is reported rather than rounded to robust.
+          Each association is then checked against other explanations, the model, the version or the input cohort, and carries a verdict. <code>robust</code>: it still holds when they are accounted for, so look at that seam first. <code>sampling-confound</code>: another explanation accounts for it, so look there. <code>insufficient</code>: too few calls to say, which is never rounded to robust.
         </p>
 
         <p>
@@ -296,8 +409,9 @@
         <p>
           Soaks file under one reserved surface, adjacent to the surface registered seams file under, with
           individual seams as loci inside it. Findings from both reach the attention spine as
-          <code>builder-seam</code> and <code>seam-soak</code> sources, alongside every other finding the
-          instrument produces.
+          <code>builder-seam</code> and <code>seam-soak</code> sources. They stay out of the default queue, so
+          read them with <code>GET /lens/attention?surfaceId=system.builder-seam</code> or
+          <code>surfaceId=system.seam-soak</code>, or on their own panels in <a href="./dashboard">the dashboard</a>.
         </p>
 
         <p>
@@ -312,11 +426,13 @@
           <table class="guide-table">
             <thead><tr><th>Method &amp; path</th><th>Purpose</th></tr></thead>
             <tbody>
-              <tr><td><code>POST /lens/builder-seams</code></td><td>The scanner pushes its current registered-seam set. Replace-current: a scan run is a complete re-derivation of the code's interpreted seams, so the newest push is the truth and a seam that no longer appears is gone. Writes the evidence registry only, never the contract registry. Returns <code>202 { accepted }</code> once the write is durable and visible to other instances. <code>501</code> where the registry is not wired, which is the only opt-in.</td></tr>
+              <tr><td><code>POST /lens/builder-seams</code></td><td>The scanner pushes its current registered-seam set. Replace-current: a scan run is a complete re-derivation of the code's interpreted seams, so the newest push is the truth and a seam that no longer appears is gone. Writes the evidence registry only, never the contract registry. Returns <code>202</code> with <code>accepted</code> and <code>candidateCallSites</code>. On PostgreSQL and Firestore the map is stored before the answer. On the filesystem backend it is held in memory, so push it again after a restart.</td></tr>
+              <tr><td><code>POST /lens/builder-seams/scan</code></td><td>Send source and the lens scans it, then stores the map or, with <code>ingest: false</code>, returns the seams.</td></tr>
+              <tr><td><code>POST /lens/builder-seams/change</code></td><td>Send changed files, before and after, and get the seams the change introduced. Stores nothing.</td></tr>
               <tr><td><code>GET /lens/builder-seams</code></td><td>Confirm an ingest landed and is visible cross-instance before its call events start carrying a call-site id. A per-source summary by default; <code>?full=1</code> returns the held scans.</td></tr>
-              <tr><td><code>GET /lens/seam-call-observations</code></td><td>The re-derived seam-to-call linkages, each graded <code>observed</code>, <code>static-only</code> or <code>unknown</code>. Monitor-only evidence; never a finding. Takes <code>surfaceId</code>, <code>since</code>, <code>until</code>.</td></tr>
-              <tr><td><code>GET /lens/seam-call-analysis</code></td><td>Confound-controlled failure associations per seam node, with structural reach, arm distribution, related-node pools and the false-discovery summary. Caveats carry the honest nulls.</td></tr>
-              <tr><td><code>POST /lens/seam-soak/judge</code></td><td>Run the offline value-efficacy judge over a seam's stored raw-output corpus. Operator-invoked, approver and cost gated. The judge runs over the stored corpus, never the live stream, and verdicts are minted server-side on the judge surface. <code>501</code> where no judge scorer is wired.</td></tr>
+              <tr><td><code>GET /lens/seam-call-observations</code></td><td>The re-derived seam-to-call linkages, each graded <code>observed</code>, <code>static-only</code> or <code>unknown</code>. Monitor-only evidence; never a finding. Takes <code>surfaceId</code>, <code>sourceId</code>, <code>provenance</code>, <code>since</code>, <code>until</code>, <code>limit</code> and <code>cursor</code>. Also lists hops between agents that were sent and never arrived, in <code>undeliveredBySeam</code>; <code>edges=all</code> lists every hop.</td></tr>
+              <tr><td><code>GET /lens/seam-call-analysis</code></td><td>Confound-controlled failure associations per seam node, with structural reach, arm distribution, related-node pools and how many associations were tested. Caveats carry the honest nulls.</td></tr>
+              <tr><td><code>POST /lens/seam-soak/judge</code></td><td>Run the offline value-efficacy judge over a seam's stored raw-output corpus. Takes <code>seamId</code> and <code>approverId</code>, with an optional <code>sampleSize</code> up to 200. It spends money on model calls: above $1 it answers <code>confirmation-required</code> with the estimate, and runs when you send it back as <code>acknowledgedEstimateUsd</code>. It judges the stored corpus, never the live stream.</td></tr>
             </tbody>
           </table>
         </div>

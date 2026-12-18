@@ -7,8 +7,8 @@
 <title>Route a verdict to a human · The Guide · Holonograph</title>
 <meta name="description" content="The Defense layer: route a lens verdict to an HMAC-signed webhook when a deterministic predicate over its own verdicts fires. Create, read, and delete subscriptions; verify the signature; set the allow-list." />
 <meta name="discloses" content="capability-only" />
-<meta name="reflects-version" content="v0.41.8" />
-<meta name="reflects-client-version" content="0.11.0" />
+<meta name="reflects-version" content="v0.52.2" />
+<meta name="reflects-client-version" content="0.29.1" />
 <meta name="status" content="live" />
 <meta name="sign-off-required" content="true" />
 <link rel="canonical" href="https://holonograph.ai/guide/subscriptions" />
@@ -99,6 +99,7 @@
         <li><span class="s-num">25</span><a href="./outcome-delivery" class="s-ttl">Outcome delivery</a></li>
         <li><span class="s-num">26</span><a href="./compaction" class="s-ttl">Compaction &amp; husking</a></li>
         <li><span class="s-num">27</span><a href="./dashboard" class="s-ttl">The dashboard</a></li>
+        <li><span class="s-num">28</span><a href="./running-the-lens" class="s-ttl">Running the lens</a></li>
       </ol>
     </aside>
 
@@ -121,15 +122,16 @@
         <h2 id="the-shape-of-it">The shape of it</h2>
 
         <p>
-          You register a <strong>subscription</strong>: a predicate to watch, a window, and a webhook to call. On a schedule you own (Cloud Scheduler is the intended trigger), the lens evaluates every subscription against recent verdicts, fires the ones whose predicate matched, and <strong>dedupes</strong> a repeat of the same finding inside the window. The webhook secret proves the call came from your lens and nobody else.
+          You register a <strong>subscription</strong>: a predicate to watch, a window, and a webhook to call. On a schedule you own (cron or any scheduler that can send an HTTP request), the lens evaluates every subscription against recent verdicts, fires the ones whose predicate matched, and <strong>dedupes</strong> a repeat of the same finding inside the window. The webhook secret proves the call came from your lens and nobody else.
         </p>
 
         <h2 id="create-a-subscription">Create a subscription</h2>
 
-        <p>Writes are approver-gated. The webhook <code>url</code> must be <code>https</code>, and the <code>secret</code> is 16–512 characters. The body is strict: an unknown field is rejected.</p>
+        <p>Writes are approver-gated. The webhook <code>url</code> must be <code>https</code> on a public host: <code>localhost</code> and private addresses are refused, so test against a public address. The <code>secret</code> is 16–512 characters. The body is strict: an unknown field is rejected.</p>
 
         <pre><code>POST /lens/subscriptions
-Authorization: Bearer &lt;token&gt;
+Authorization: Bearer &lt;operator token&gt;
+x-holonograph-run-mode: production
 Content-Type: application/json
 
 {
@@ -139,11 +141,11 @@ Content-Type: application/json
     "url": "https://alerts.example.com/holonograph",
     "secret": "&lt;16-512 random chars, kept secret&gt;"
   },
-  "approverId": "brian"
+  "approverId": "ops.rivera"
 }</code></pre>
 
         <p>
-          Success returns <code>201</code> with a <strong>redacted</strong> view of the subscription: <code>id</code>, <code>agentId</code>, the predicate and window, <code>createdAt</code>/<code>createdBy</code>, and <code>webhook: { url }</code>. <strong>The secret is write-only and is never read back</strong>. Set it once at create; if you lose it, delete and recreate.
+          Success returns <code>201</code> with <code>{ id, subscription }</code>. <code>subscription</code> is a <strong>redacted</strong> view: <code>id</code>, <code>agentId</code>, the predicate and window, <code>createdAt</code>/<code>createdBy</code>, and <code>webhook: { url }</code>. <strong>The secret is write-only and is never read back</strong>. Set it once at create; if you lose it, delete and recreate.
         </p>
 
         <h2 id="predicates-what-fires-an-alert">Predicates: what fires an alert</h2>
@@ -169,14 +171,14 @@ Content-Type: application/json
           <table class="guide-table">
             <thead><tr><th>Method &amp; path</th><th>Returns</th></tr></thead>
             <tbody>
-              <tr><td><code>GET /lens/subscriptions</code></td><td>All subscriptions (optional <code>?surfaceId=</code> filter), each with <code>webhook: { url }</code> only.</td></tr>
-              <tr><td><code>GET /lens/subscriptions/:id</code></td><td>One subscription, or <code>404</code>.</td></tr>
+              <tr><td><code>GET /lens/subscriptions</code></td><td><code>{ subscriptions: [ ... ] }</code> (optional <code>?surfaceId=</code> filter), each with <code>webhook: { url }</code> only.</td></tr>
+              <tr><td><code>GET /lens/subscriptions/:id</code></td><td><code>{ subscription }</code>, or <code>404</code>.</td></tr>
               <tr><td><code>DELETE /lens/subscriptions/:id?approverId=&lt;id&gt;</code></td><td>Deletes it. <code>approverId</code> is a required query param. Returns <code>{ deleted: true, id }</code>.</td></tr>
             </tbody>
           </table>
         </div>
 
-        <p>Every read returns the same projection:</p>
+        <p>Every read returns the same fields for a subscription:</p>
 
         <div class="guide-table-wrap">
           <table class="guide-table">
@@ -210,17 +212,22 @@ x-holonograph-signature: sha256=&lt;hex&gt;
 Content-Type: application/json
 
 {
-  "subscriptionId": "sub_01H...",
-  "agentId": "rupert-swarm",
+  "subscriptionId": "3b0c6f1e-7a52-4d0e-9c1b-5f2a8e4d7c10",
+  "agentId": "support-agent",
   "predicate": { "kind": "conformance-fail", "surfaceId": "support.triage" },
   "verdict": { /* structured, per predicate kind: the deterministic detail */ },
-  "summary": "save_report was never called on support.triage",
-  "fingerprint": "conformance:support.triage:...",
-  "firedAt": "2026-08-22T14:03:11Z"
+  "summary": "conformance fixture 'save-report-required' FAILED on 'support.triage' (1 violation)",
+  "fingerprint": "conformance:support.triage:save-report-required:...",
+  "firedAt": "2026-08-22T14:03:11.000Z",
+  "idempotencyKey": "c1d7a0f4-2b8e-4e57-8a3f-6d90b1e2f345"
 }</code></pre>
 
         <p>
           <code>verdict</code> is a structured object, not a string: it carries the per-kind detail (the failing fixture and violating event ids, the silent column ids, or the dimension, threshold, and below-threshold event ids). <code>summary</code> is the one-line human sentence. <code>fingerprint</code> is the dedupe key.
+        </p>
+
+        <p>
+          Delivery is at least once. The same alert can arrive twice, after a timeout for example, with the same <code>idempotencyKey</code>. Remember the keys you have handled and ignore repeats. Answer with a <code>2xx</code> within 5 seconds: anything else counts as failed and is tried again on the next cycle.
         </p>
 
         <h3 id="verify-the-signature-first-always">Verify the signature first</h3>
@@ -247,8 +254,7 @@ function verifyHolonographWebhook(rawBody, signatureHeader, secret) {
 
         <pre><code>// $APERTURE_WEBHOOK_ALLOWLIST_PATH
 [
-  "alerts.example.com",
-  "localhost"
+  "alerts.example.com"
 ]</code></pre>
 
         <div class="guide-table-wrap">
@@ -257,22 +263,29 @@ function verifyHolonographWebhook(rawBody, signatureHeader, secret) {
             <tbody>
               <tr><td>Deny-by-default</td><td>No allow-list (absent, empty, or malformed) ⇒ every host is denied and nothing fires.</td></tr>
               <tr><td>Exact hostname</td><td>Case-insensitive exact match. <strong>No wildcards or suffixes</strong>: <code>*.example.com</code> is not a thing; list each host.</td></tr>
-              <tr><td>https required</td><td><code>https</code> for every remote host. <code>http</code> is tolerated only for loopback (<code>localhost</code>, <code>127.0.0.1</code>, <code>::1</code>) for local development.</td></tr>
+              <tr><td>https required</td><td>Checked when you create the subscription and again when it fires.</td></tr>
               <tr><td>No internal targets</td><td>At fire time the lens pins the resolved address and refuses private, loopback, link-local (incl. the cloud metadata address), and CGNAT ranges. It does not follow redirects.</td></tr>
             </tbody>
           </table>
         </div>
 
-        <p>A demo or local bundle ships an allow-list with <code>localhost</code> in it so webhooks fire against a dev consumer.</p>
+        <p>The file is read when the lens starts, so restart it after a change.</p>
+
+        <h3 id="encrypt-the-stored-secrets">Encrypt the stored secrets</h3>
+
+        <p>
+          Set <code>APERTURE_SUBSCRIPTION_SECRET_KEY</code> to a 32-byte key, as 64 hex characters or base64, and the lens encrypts each webhook secret before storing it. Without it, secrets are stored as you sent them. Keep the key: the lens needs it to sign.
+        </p>
 
         <h2 id="firing-the-evaluate-cycle">Firing: the evaluate cycle</h2>
 
         <p>
-          Nothing fires on its own. Point <strong>Cloud Scheduler</strong> (bearer-gated) at the evaluate endpoint on the cadence you want; each call is one evaluation cycle across all subscriptions.
+          Nothing fires on its own. Point a scheduler at the evaluate endpoint on the cadence you want, with an operator token; each call is one evaluation cycle across all subscriptions.
         </p>
 
         <pre><code>POST /lens/subscriptions/evaluate
-Authorization: Bearer &lt;scheduler-token&gt;</code></pre>
+Authorization: Bearer &lt;operator token&gt;
+x-holonograph-run-mode: production</code></pre>
 
         <p>The response is <strong>counts only</strong>: the silence discipline again; there is no per-subscription "all quiet":</p>
 
@@ -289,7 +302,11 @@ Authorization: Bearer &lt;scheduler-token&gt;</code></pre>
 }</code></pre>
 
         <p>
-          A match whose <code>fingerprint</code> already fired within its <code>windowMs</code> is suppressed (<code>deduped</code>), so one broken deployment is one alert, not a storm. Dedupe state is stamped only on a <em>successful</em> delivery, so a blocked or failed send re-attempts next cycle. Each cycle fires at most 100 webhooks; matches past that are <code>capped</code> and re-attempted next cycle.
+          A match whose <code>fingerprint</code> already fired within its <code>windowMs</code> is suppressed (<code>deduped</code>), so one broken deployment is one alert, not a storm. Dedupe state is stamped only on a <em>successful</em> delivery, so a blocked or failed send re-attempts next cycle. Each cycle attempts at most 100 webhooks, failures included; matches past that are <code>capped</code> and re-attempted next cycle. Failed sends are listed in <code>errors</code>.
+        </p>
+
+        <p>
+          Once the license and its grace period have ended, this endpoint answers <code>402</code> and alerts stop until it is renewed. See <a href="./running-the-lens">Running the lens</a>.
         </p>
 
         <h2 id="reference">Reference</h2>
@@ -304,7 +321,7 @@ Authorization: Bearer &lt;scheduler-token&gt;</code></pre>
               <tr><td><code>GET /lens/subscriptions</code> <span class="s-num">·</span> <code>GET /holonograph/subscriptions</code></td><td>List (secret redacted). Optional <code>?surfaceId=</code>.</td></tr>
               <tr><td><code>GET /lens/subscriptions/:id</code> <span class="s-num">·</span> <code>GET /holonograph/subscriptions/:id</code></td><td>Read one (secret redacted).</td></tr>
               <tr><td><code>DELETE /lens/subscriptions/:id?approverId=</code></td><td>Delete (approver-gated).</td></tr>
-              <tr><td><code>POST /lens/subscriptions/evaluate</code></td><td>Run one evaluation cycle (Cloud Scheduler; bearer-gated).</td></tr>
+              <tr><td><code>POST /lens/subscriptions/evaluate</code></td><td>Run one evaluation cycle. Called by your scheduler with an operator token.</td></tr>
             </tbody>
           </table>
         </div>
@@ -316,8 +333,8 @@ Authorization: Bearer &lt;scheduler-token&gt;</code></pre>
         </p>
 
         <div class="guide-callout">
-          <span class="callout-label">Honest-null when unwired</span>
-          On a pure-collector lens with no subscription store configured, every route above answers <code>501</code> rather than appearing configured. The Defense layer is present only where an operator has wired it.
+          <span class="callout-label">What you have to set up</span>
+          Subscriptions can be created on any lens. Alerts arrive only once two things are in place: the allow-list and a schedule. <code>allowlistConfigured: false</code> in the evaluate response means the first is missing.
         </div>
 
         <nav class="guide-nav" aria-label="Chapter navigation">

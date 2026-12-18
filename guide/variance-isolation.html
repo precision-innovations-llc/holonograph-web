@@ -98,6 +98,7 @@
         <li><span class="s-num">25</span><a href="./outcome-delivery" class="s-ttl">Outcome delivery</a></li>
         <li><span class="s-num">26</span><a href="./compaction" class="s-ttl">Compaction &amp; husking</a></li>
         <li><span class="s-num">27</span><a href="./dashboard" class="s-ttl">The dashboard</a></li>
+        <li><span class="s-num">28</span><a href="./running-the-lens" class="s-ttl">Running the lens</a></li>
       </ol>
     </aside>
 
@@ -120,27 +121,40 @@
 
         <h2 id="what-you-get">What you get</h2>
 
-        <p>A cleaned variance figure and a <strong>confidence verdict</strong>. There are four:</p>
+        <p>A cleaned variance figure and a <strong>confidence verdict</strong>:</p>
 
         <div class="guide-table-wrap">
           <table class="guide-table">
             <thead><tr><th>Verdict</th><th>Meaning</th></tr></thead>
             <tbody>
               <tr><td><code>viable</code></td><td>Trustworthy. Act on it.</td></tr>
-              <tr><td><code>degenerate</code></td><td>Too few distinct conditions to separate signal from noise. Gather more data.</td></tr>
-              <tr><td><code>contaminated</code></td><td>Inputs weren't held constant enough. Re-run under controlled conditions.</td></tr>
+              <tr><td><code>degenerate</code></td><td>The window cannot separate the parts. Usually it holds only one lens version.</td></tr>
+              <tr><td><code>contaminated</code></td><td>The inputs weren't held constant enough, the window had no start or end, or records carry a placeholder lens version.</td></tr>
               <tr><td><code>instrument-limited</code></td><td>Measurement noise dominates. Don't trust the reading yet.</td></tr>
+              <tr><td><code>insufficient-n</code></td><td>Too few scored records. Gather more data.</td></tr>
+              <tr><td><code>stale-floor</code></td><td>The noise floor was measured with a different judge from the one in this window. Calibrate it again.</td></tr>
             </tbody>
           </table>
         </div>
 
         <p>
-          The verdict is what decides whether the number is worth acting on. A <code>viable</code> reading is the one you use; the other three are diagnostic. Each names <em>why</em> the reading isn't ready and <em>what</em> would fix it.
+          The verdict is what decides whether the number is worth acting on. A <code>viable</code> reading is the one you use; the others are diagnostic. Each names <em>why</em> the reading isn't ready and <em>what</em> would fix it.
         </p>
 
         <h2 id="how-to-run-it">How to run it</h2>
 
-        <p>Three endpoints, in order. The first produces the reading; the second gives it a verdict; the third governs what happens to it.</p>
+        <p>First measure the noise floor, then three calls in order. The first produces the reading; the second gives it a verdict; the third governs what happens to it.</p>
+
+        <h3 id="before-you-start-measure-the-noise-floor">Before you start: measure the noise floor</h3>
+
+        <pre><code>POST /lens/fixtures/calibrate-floor
+Content-Type: application/json
+
+{ "surfaceId": "classify-intent" }</code></pre>
+
+        <p>
+          The floor tells the lens how much a score moves when nothing changed. It is measured from repeated runs of the same inputs, so it needs at least two scored records with provenance <code>replay</code>. Name a <code>surfaceId</code> or a <code>fixtureId</code>. Until a floor exists for the surface and dimension, the next call answers <code>400</code>. Measure it again when you change the judge.
+        </p>
 
         <h3 id="1-produce-the-reading">1. Produce the reading</h3>
 
@@ -160,9 +174,15 @@ Content-Type: application/json
 
         <pre><code>{
   "eventId": "evt_01H...",
+  "persisted": true,
   "surfaceId": "classify-intent",
-  "dimensionId": "correctness"
+  "dimensionId": "correctness",
+  "result": { /* the figures */ }
 }</code></pre>
+
+        <p>
+          You can narrow the reading with <code>sourceId</code> (one agent), <code>fixtureId</code>, <code>correlationIdPrefix</code> or <code>provenance</code>. A narrowed reading is for looking only: it comes back with <code>eventId: null</code> and <code>persisted: false</code>, so it cannot be used in steps 2 and 3.
+        </p>
 
         <h3 id="2-get-the-verdict">2. Get the verdict</h3>
 
@@ -171,18 +191,18 @@ Content-Type: application/json
 
 { "targetEventId": "evt_01H..." }</code></pre>
 
-        <p>Response: the confidence verdict and guidance for what to do next.</p>
+        <p>Response: <code>recommendation</code> is the verdict to act on. <code>deterministicVerdict</code> is what the fixed checks alone concluded. A model may make that verdict more cautious, and can never overrule a problem the checks found. <code>result</code> holds the <code>checks[]</code> that ran and the <code>rationale</code>.</p>
 
         <h3 id="3-govern-the-result">3. Govern the result</h3>
 
-        <p>Once you've seen the verdict, decide what to do with the reading. Governance is one of four actions:</p>
+        <p>Once you've seen the verdict, decide what to do with the reading by giving it a status:</p>
 
         <pre><code>POST /lens/decomposition/lifecycle
 Content-Type: application/json
 
 {
   "targetEventId": "evt_01H...",
-  "status": "lock",
+  "status": "locked",
   "approverId": "brian",
   "pinnedLabel": "billing-triage-baseline-2026-Q3"
 }</code></pre>
@@ -191,10 +211,10 @@ Content-Type: application/json
           <table class="guide-table">
             <thead><tr><th>Status</th><th>Effect</th></tr></thead>
             <tbody>
-              <tr><td><code>quarantine</code></td><td>Hold the reading aside; don't use it in downstream comparisons until reviewed.</td></tr>
-              <tr><td><code>approve</code></td><td>Accept the reading as trustworthy. Requires an <code>approverId</code>.</td></tr>
-              <tr><td><code>lock</code></td><td>Freeze this reading as the reference against a <code>pinnedLabel</code>. Requires an <code>approverId</code> and the <code>pinnedLabel</code>.</td></tr>
-              <tr><td><code>reject</code></td><td>Discard the reading. Requires an <code>approverId</code> and a comment.</td></tr>
+              <tr><td><code>quarantined</code></td><td>Hold the reading aside; don't use it in downstream comparisons until reviewed.</td></tr>
+              <tr><td><code>approved</code></td><td>Accept the reading as trustworthy. Requires an <code>approverId</code>.</td></tr>
+              <tr><td><code>locked</code></td><td>Freeze this reading as the reference against a <code>pinnedLabel</code>. Requires an <code>approverId</code> and the <code>pinnedLabel</code>.</td></tr>
+              <tr><td><code>rejected</code></td><td>Discard the reading. Requires an <code>approverId</code>. A comment is optional, and worth adding.</td></tr>
             </tbody>
           </table>
         </div>
@@ -209,19 +229,27 @@ Content-Type: application/json
             <tbody>
               <tr>
                 <td><code>viable</code></td>
-                <td>Read the cleaned variance figure. If you want to hold this specific reading as a reference, <code>lock</code> it with a <code>pinnedLabel</code>. Otherwise <code>approve</code> and move on.</td>
+                <td>Read the cleaned variance figure. If you want to hold this specific reading as a reference, mark it <code>locked</code> with a <code>pinnedLabel</code>. Otherwise mark it <code>approved</code> and move on.</td>
               </tr>
               <tr>
                 <td><code>degenerate</code></td>
-                <td>The window doesn't have enough distinct conditions for the analysis to separate signal from noise. Widen the window, or drive more variety through the surface before re-running.</td>
+                <td>The analysis compares lens versions, so the window needs at least two. Widen it to include a contract change, or replay the same inputs through a second lens. If the window already has two, produce the reading again: the stored one may no longer match its records.</td>
               </tr>
               <tr>
                 <td><code>contaminated</code></td>
-                <td>The inputs weren't held constant enough to trust the reading. Re-run under controlled conditions. A replay through the surface at a fixed input panel is the usual fix.</td>
+                <td>Give the window a <code>since</code> and an <code>until</code>, and leave out records with a placeholder lens version. If the inputs themselves varied, replay a fixed set of inputs through the surface and read that.</td>
               </tr>
               <tr>
                 <td><code>instrument-limited</code></td>
-                <td>Measurement noise dominates whatever real movement is present. Don't trust the reading yet; if the reading matters, <code>quarantine</code> it while you widen the window or reduce input variability.</td>
+                <td>Measurement noise dominates whatever real movement is present. Don't trust the reading yet; if the reading matters, mark it <code>quarantined</code> while you widen the window or reduce input variability.</td>
+              </tr>
+              <tr>
+                <td><code>insufficient-n</code></td>
+                <td>Collect more scored records, or widen the window.</td>
+              </tr>
+              <tr>
+                <td><code>stale-floor</code></td>
+                <td>Run <code>/lens/fixtures/calibrate-floor</code> with the current judge, then produce the reading again. More data does not fix this one.</td>
               </tr>
             </tbody>
           </table>
@@ -239,8 +267,15 @@ Content-Type: application/json
 { "surfaceId": "classify-intent", "dimensionId": "correctness" }</code></pre>
 
         <p>
-          Grades every declared axis on how much of the dimension it accounts for, returning <code>confirmed</code>, <code>inert</code>, <code>insufficient-data</code> or <code>excluded</code>. A pure read: no calibration, no gate, no model call.
+          Grades every declared axis on how much of the dimension it accounts for, returning <code>confirmed</code>, <code>inert</code>, <code>insufficient-data</code> or <code>excluded</code>. A pure read: no calibration, no gate, no model call. The model the vendor actually served is audited along with your own columns.
         </p>
+
+        <p>Some columns are left out, and come back as <code>excluded</code>:</p>
+
+        <ul>
+          <li>Columns whose lifecycle status is <code>forward-declared</code> or <code>deprecated</code>.</li>
+          <li>Columns declared with <code>semantic: "identifier"</code>. Use it for hashes, record ids and case numbers, where nearly every record has its own value. Such a column can look as if it explains everything while telling you nothing, so from lens 0.52.2 it is never tested.</li>
+        </ul>
 
         <p>
           The <code>confirmed</code> decision is false-discovery controlled across the entire axis family. Each axis carries both its original and adjusted <code>pValue</code>, and the <code>fdr</code> summary reports the trade-off.
@@ -265,8 +300,22 @@ Content-Type: application/json
         </p>
 
         <p>
-          It needs a noise floor for the pair first, so calibrate before calling it. Then it decomposes the window, aggregates substrate emission over those same events, and takes the emitted-but-undeclared columns as the candidate set. Three gates have to pass: enough scored data, agent variance established above zero, and at least one undeclared column. Zero candidates is a <code>200</code> with a diagnostics block naming the gate that held, not an error.
+          It needs a noise floor for the pair first, so calibrate before calling it. Then it decomposes the window, aggregates substrate emission over those same events, and takes the emitted-but-undeclared columns as the candidate set. Zero candidates is a <code>200</code>, and <code>diagnostics.disposition</code> says why:
         </p>
+
+        <div class="guide-table-wrap">
+          <table class="guide-table">
+            <thead><tr><th>Disposition</th><th>What it means</th></tr></thead>
+            <tbody>
+              <tr><td><code>insufficient-scored-events</code></td><td>Too few scored records in the window.</td></tr>
+              <tr><td><code>sigma-agent-not-reported</code>, <code>sigma-agent-ci-not-reported</code></td><td>The window could not establish how much the agent itself varies, or how sure that figure is. More repeated inputs help.</td></tr>
+              <tr><td><code>residual-clamped</code></td><td>The measuring noise accounts for all of the movement seen.</td></tr>
+              <tr><td><code>no-unexplained-variance</code></td><td>There is nothing left for a new column to explain.</td></tr>
+              <tr><td><code>declined-apparatus-drift</code></td><td>The measuring setup changed inside the window. Pick a window where it did not.</td></tr>
+              <tr><td><code>no-undeclared-columns</code></td><td>Everything you emit is already declared.</td></tr>
+            </tbody>
+          </table>
+        </div>
 
         <p>
           Each candidate is narrated and enqueued on the approver gate. The narration is prose only: the evidence and the target ids are copied verbatim from the deterministic candidate, and the narrator has no channel through which to emit a number. The lens never declares the axis. Declaring the column and re-decomposing is the operator's.
@@ -286,7 +335,7 @@ Content-Type: application/json
         </p>
 
         <p>
-          The response names the confounded columns and the robust ones, with a per-axis diff carrying each read's verdict, its effect size, and the delta between them. The panel has to exist in the substrate already, as a replay whose scores you re-posted under that prefix. An empty panel reads as insufficient per axis rather than failing.
+          The response names the confounded columns and the robust ones, with a per-axis diff carrying each read's verdict, its effect size, and the delta between them. The panel has to exist in the substrate already, as a replay whose scores you re-posted under that prefix. Post those scores with provenance <code>scheduled_production_eval</code> or <code>pre_deploy_gate</code>: this read and the audit use production records only, so scores posted as <code>replay</code> are not seen. An empty panel reads as <code>insufficient-data</code> per axis rather than failing.
         </p>
 
         <p>
@@ -302,12 +351,12 @@ Content-Type: application/json
             <thead><tr><th>Method &amp; path</th><th>Purpose</th></tr></thead>
             <tbody>
               <tr><td><code>POST /lens/decomposeVariance</code></td><td>Produce a cleaned variance reading for a surface + dimension over a window. Returns an analysis record <code>eventId</code>.</td></tr>
-              <tr><td><code>POST /lens/fixtures/calibrate-floor</code></td><td>Source the noise floor the decomposition reads against. Reads replay-provenance events only, so production traffic is not conflated with the floor. Per-fixture-and-dimension sample variance, with a sample-count-weighted pooled mean per dimension. Idempotent and retry-safe.</td></tr>
-              <tr><td><code>POST /lens/replay</code></td><td>Re-issue captured requests through a target lens, window-stamped so the paired-window read works. Holds the input constant and varies the lens. Source events by <code>sourceEventIds</code> or <code>sourceCorrelationIdPrefix</code>; events carrying no stored raw request are reported skipped rather than silently dropped. Every replay is a real model call, so the count is capped.</td></tr>
+              <tr><td><code>POST /lens/fixtures/calibrate-floor</code></td><td>Measure the noise floor the decomposition reads against: how much a score moves when nothing changed. Reads replay-provenance records only, so production traffic does not affect it. Needs <code>surfaceId</code> or <code>fixtureId</code>, and at least two scored replay records. Safe to retry.</td></tr>
+              <tr><td><code>POST /lens/replay</code></td><td>Re-issue captured requests through a target lens, window-stamped so the paired-window read works. Holds the input constant and varies the lens. Source events by <code>sourceEventIds</code> or <code>sourceCorrelationIdPrefix</code>; events carrying no stored raw request are reported skipped rather than silently dropped. Needs <code>targetSurfaceId</code> and a <code>label</code>; <code>targetLightSourceId</code> is optional. Every replay is a real model call, so <code>maxReplays</code> defaults to 50 and cannot exceed 200. It does not score: score the replies yourself and post them back under <code>replay:&lt;label&gt;:&lt;n&gt;</code>.</td></tr>
               <tr><td><code>POST /lens/decomposition/evaluate</code></td><td>Return the confidence verdict for the analysis record.</td></tr>
-              <tr><td><code>POST /lens/decomposition/lifecycle</code></td><td>Govern the reading: <code>quarantine</code>, <code>approve</code>, <code>lock</code>, or <code>reject</code>.</td></tr>
+              <tr><td><code>POST /lens/decomposition/lifecycle</code></td><td>Govern the reading: <code>quarantined</code>, <code>approved</code>, <code>locked</code>, or <code>rejected</code>.</td></tr>
               <tr><td><code>POST /lens/orthogonality/audit</code></td><td>Grade every declared axis against one dimension. False-discovery controlled across the family, lifecycle-aware and consumer-aware.</td></tr>
-              <tr><td><code>POST /lens/orthogonality/propose</code></td><td>Find emitted-but-undeclared columns worth declaring and enqueue each as a narrated candidate on the approver gate. Needs a calibrated floor. Zero candidates is an answer, with the gate that held.</td></tr>
+              <tr><td><code>POST /lens/orthogonality/propose</code></td><td>Find emitted-but-undeclared columns worth declaring and enqueue each as a narrated candidate on the approver gate. Needs a calibrated floor. Zero candidates is an answer, with the reason.</td></tr>
               <tr><td><code>POST /lens/orthogonality/audit/compare</code></td><td>The audit over production against the audit over an input-constant panel, diffed per axis. Separates a robust axis from a sampling confound.</td></tr>
             </tbody>
           </table>
@@ -322,7 +371,9 @@ Content-Type: application/json
               <tr><td><code>surfaceId</code></td><td>string (req)</td><td>The surface.</td></tr>
               <tr><td><code>dimensionId</code></td><td>string (req)</td><td>The dimension to isolate variance for.</td></tr>
               <tr><td><code>since</code></td><td>ISO 8601 (opt)</td><td>Inclusive lower bound on events considered.</td></tr>
-              <tr><td><code>until</code></td><td>ISO 8601 (opt)</td><td>Exclusive upper bound.</td></tr>
+              <tr><td><code>until</code></td><td>ISO 8601 (opt)</td><td>Inclusive upper bound.</td></tr>
+              <tr><td><code>sourceId</code>, <code>fixtureId</code>, <code>correlationIdPrefix</code></td><td>string (opt)</td><td>Narrow the reading to one agent, one fixture, or one replay batch. Not stored.</td></tr>
+              <tr><td><code>provenance</code></td><td>enum or object (opt)</td><td><code>production-state</code> (default), <code>exploratory-state</code>, <code>all</code>, or <code>{ "allow": ["replay"] }</code>. Anything but the default is not stored.</td></tr>
             </tbody>
           </table>
         </div>
@@ -334,10 +385,10 @@ Content-Type: application/json
             <thead><tr><th>Field</th><th>Shape</th><th>Notes</th></tr></thead>
             <tbody>
               <tr><td><code>targetEventId</code></td><td>string (req)</td><td>The analysis record from <code>decomposeVariance</code>.</td></tr>
-              <tr><td><code>status</code></td><td>enum (req)</td><td><code>quarantine</code>, <code>approve</code>, <code>lock</code>, or <code>reject</code>.</td></tr>
-              <tr><td><code>approverId</code></td><td>string</td><td>Required for <code>approve</code>, <code>lock</code>, <code>reject</code>.</td></tr>
-              <tr><td><code>comment</code></td><td>string (opt)</td><td>Free-form explanation. Required for <code>reject</code>.</td></tr>
-              <tr><td><code>pinnedLabel</code></td><td>string</td><td>Required for <code>lock</code>. The label under which this reading is held as a reference.</td></tr>
+              <tr><td><code>status</code></td><td>enum (req)</td><td><code>draft</code>, <code>quarantined</code>, <code>approved</code>, <code>locked</code>, or <code>rejected</code>.</td></tr>
+              <tr><td><code>approverId</code></td><td>string</td><td>Required for <code>approved</code>, <code>locked</code>, <code>rejected</code>. With per-person tokens it has to match the token.</td></tr>
+              <tr><td><code>comment</code></td><td>string (opt)</td><td>Free-form explanation.</td></tr>
+              <tr><td><code>pinnedLabel</code></td><td>string</td><td>Required for <code>locked</code>, and refused with any other status. The label under which this reading is held as a reference.</td></tr>
             </tbody>
           </table>
         </div>

@@ -97,6 +97,7 @@
         <li><span class="s-num">25</span><a href="./outcome-delivery" class="s-ttl">Outcome delivery</a></li>
         <li><span class="s-num">26</span><a href="./compaction" class="s-ttl">Compaction &amp; husking</a></li>
         <li><span class="s-num">27</span><a href="./dashboard" class="s-ttl">The dashboard</a></li>
+        <li><span class="s-num">28</span><a href="./running-the-lens" class="s-ttl">Running the lens</a></li>
       </ol>
     </aside>
 
@@ -146,12 +147,12 @@
         <h3 id="1-declare-a-structural-inventory">1. Declare a structural inventory</h3>
 
         <p>
-          At startup, or on each deploy, tell the scanner what your codebase currently knows about. Two shapes are accepted:
+          On each deploy, tell the scanner what your codebase currently knows about. Send it with the operator token: the agent token is refused here, and on the scan and bootstrap calls below. Two shapes are accepted:
         </p>
 
         <ul>
           <li><code>surface-ids</code>: a flat list of the surface ids your code can enumerate.</li>
-          <li><code>dispatch-map</code>: a dispatch table mapping keys (intents, tools, or any other routing key) to surface ids.</li>
+          <li><code>dispatch-map</code>: a dispatch table, as a list of <code>{ intent, surfaceId }</code> entries. <code>intent</code> is whatever key you route on: an intent, a tool, or anything else.</li>
         </ul>
 
         <pre><code>POST /lens/topology/structural-inventory
@@ -169,7 +170,7 @@ Content-Type: application/json
         <p>Response:</p>
 
         <pre><code>{
-  "inventoryId": "inv_01H...",
+  "inventoryId": "billing-triage::billing-triage-agent::2026-07-05T18:00:00Z",
   "consumerId": "billing-triage-agent",
   "capturedAt": "2026-07-05T18:00:00Z",
   "created": true
@@ -192,7 +193,7 @@ Content-Type: application/json
   "record": true
 }</code></pre>
 
-        <p>Set <code>record: true</code> to persist the scan result as an event of its own. Useful for tracking how coverage changes over time.</p>
+        <p>Set <code>record: true</code> to keep this scan as one observation in the lens's coverage history, and to update the list of quarantined surfaces. It needs an <code>agentId</code>: without one the scan still answers, but nothing is recorded. It does not add a record to your event stream.</p>
 
         <h3 id="3-bootstrap-a-new-surfaces-dimensions">3. Bootstrap a new surface's dimensions</h3>
 
@@ -210,38 +211,70 @@ Content-Type: application/json
   "until": "2026-07-05T00:00:00Z"
 }</code></pre>
 
-        <p>Each candidate comes back with an <code>inference</code> label:</p>
+        <p>The answer holds <code>candidateDimensions</code>. Each one carries the evidence behind it, so you can judge it yourself:</p>
 
-        <ul>
-          <li><code>deterministic</code>: the dimension appeared consistently and with a stable shape across the window. Safe to declare.</li>
-          <li><code>lowConfidence</code>: the dimension appeared, but sparsely or with an unstable shape. Worth reviewing before adding to the contract.</li>
-        </ul>
+        <div class="guide-table-wrap">
+          <table class="guide-table">
+            <thead><tr><th>Per candidate</th><th>What it tells you</th></tr></thead>
+            <tbody>
+              <tr><td><code>observationCount</code></td><td>How many records support it.</td></tr>
+              <tr><td><code>observedValues</code>, <code>valueDomain</code></td><td>The values seen, and a proposed closed list when there are few of them. <code>valueDomain</code> is <code>null</code> for an open value.</td></tr>
+              <tr><td><code>sampleRationales</code></td><td>Real strings from your traffic.</td></tr>
+              <tr><td><code>source</code></td><td>Where it was seen: <code>verdict</code>, <code>cohort-tag</code> or <code>both</code>.</td></tr>
+              <tr><td><code>scoringKind</code>, <code>scoringKindSource</code></td><td>The likely scoring strategy, and whether it was <code>declared</code> or only <code>inferred</code>. Both are <code>null</code> when the traffic cannot say.</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <p>
+          <code>lowConfidence</code> is one flag for the whole answer. It is <code>true</code> when there were too few records to rely on. <code>inference</code> is always <code>deterministic</code>: no model was asked. Neither one means a candidate is safe to declare. For candidates scored by a judge, <code>rubricScaffolds</code> gives you a starting rubric. Bootstrap reads production records only.
+        </p>
 
         <h2 id="reading-the-output">Reading the output</h2>
 
         <p>
-          The scan report is a set-difference across three sources: the contract's <em>declared</em>, the events' <em>observed</em>, and (if you captured one) the code's <em>structural</em> inventory. The scanner returns per-surface lattices with these fields:
+          The scan report is a set-difference across three sources: the contract's <em>declared</em>, the events' <em>observed</em>, and (if you captured one) the code's <em>structural</em> inventory. The report has three levels, <code>surface</code>, <code>dimension</code> and <code>value</code>. Each level lists ids of that kind in these fields:
         </p>
 
         <div class="guide-table-wrap">
           <table class="guide-table">
             <thead><tr><th>Field</th><th>What it tells you</th></tr></thead>
             <tbody>
-              <tr><td><code>declaredUnobserved</code></td><td>Dimensions on the contract that the lens has not seen in the window. Either they're broken in code, or the contract is stale.</td></tr>
-              <tr><td><code>observedUndeclared</code></td><td>Dimensions the lens has seen that the contract does not declare. Add them to the contract or stop emitting them.</td></tr>
+              <tr><td><code>declaredUnobserved</code></td><td>On the contract, but not seen by the lens in the window. Either they're broken in code, or the contract is stale.</td></tr>
+              <tr><td><code>observedUndeclared</code></td><td>Seen by the lens, but not declared. Add it to the contract or stop emitting it.</td></tr>
               <tr><td><code>declaredUnstructural</code></td><td>Declared on the contract but not present in the structural inventory. Strong retirement candidate: the code no longer references it.</td></tr>
               <tr><td><code>structuralUnfired</code></td><td>Present in the structural inventory but never observed. Wired but not exercised: possibly dead paths.</td></tr>
-              <tr><td><code>forwardDeclaredAbsent</code></td><td>Declared in the contract for a future rollout, not yet observed. Expected empty until the feature ships.</td></tr>
-              <tr><td><code>deprecatedAbsent</code></td><td>Marked deprecated on the contract and no longer observed: a clean retirement completed.</td></tr>
+              <tr><td><code>forwardDeclaredAbsent</code></td><td>Marked <code>forward-declared</code> on the contract and not in the structural inventory yet. Expected until the feature ships.</td></tr>
+              <tr><td><code>deprecatedAbsent</code></td><td>Marked deprecated on the contract and gone from the structural inventory. It is also still listed in <code>declaredUnstructural</code>: the retirement is ready for you to finish, and not done yet.</td></tr>
             </tbody>
           </table>
         </div>
+
+        <p>
+          The last four fields need a structural inventory, which lists surfaces, so they are filled in only at the <code>surface</code> level. They are <code>null</code> when no inventory was used. <code>null</code> means "not checked" and an empty list means "checked, nothing found". <code>structuralConsumerCount</code> says how many inventories were used: <code>0</code> means none has been posted for that agent, and <code>null</code> means you did not name an agent.
+        </p>
+
+        <p>
+          A scan without <code>since</code> reads the operator's default window and echoes it as <code>readWindow</code>. <code>bracketedWindows</code> lists periods when the lens could not be reached: a surface that looks quiet inside one of them may not have been.
+        </p>
 
         <h3 id="acting-on-the-report">Acting on the report</h3>
 
         <p>
           The usual cadence: a scan runs nightly, its report gets read by an operator, undeclared dimensions get added to the contract, retirement candidates get retired (see the <code>supersededBy</code> mechanism in <a href="./surface-contracts">Surface contracts</a>). Over time, "clean scan" becomes the deploy readiness signal for contract changes.
         </p>
+
+        <h2 id="the-lenss-own-model-calls-after-a-contract-change">The lens's own model calls after a contract change</h2>
+
+        <p>
+          With drafting on (<code>APERTURE_ENABLE_LESSONS=true</code>), the lens asks a model how serious a wrong answer would be on each surface. A scan, or the refresh that runs in the background, makes one call for each surface that is new, or whose description or dimensions changed. Surfaces you did not touch are not asked about again. Changing the routing of the judging surface itself asks about all of them.
+        </p>
+
+        <ul>
+          <li>The calls use your vendor key. They are recorded on the system surface <code>system:blast-radius-judging</code> with run mode <code>eval</code>, and do not count in your agent's results.</li>
+          <li>Each one leaves two records: the call itself, with its model and tokens, and a receipt whose <code>lensVersion</code> is <code>topology-coordination-v1</code>. The receipt has no model or tokens by design.</li>
+          <li>To choose the model, declare the <code>systemSurfaces.blastRadiusJudging</code> slot. See <a href="./surface-contracts">Surface contracts</a>.</li>
+        </ul>
 
         <h2 id="reference">Reference</h2>
 
@@ -269,9 +302,9 @@ Content-Type: application/json
               <tr><td><code>consumerId</code></td><td>string (opt)</td><td>Identifier of the code that's declaring the inventory (useful when multiple deployments feed one contract).</td></tr>
               <tr><td><code>capturedAt</code></td><td>ISO 8601 (opt)</td><td>When the inventory was taken. Defaults to now.</td></tr>
               <tr><td><code>inventoryKind</code></td><td>enum (req)</td><td><code>surface-ids</code> or <code>dispatch-map</code>.</td></tr>
-              <tr><td><code>surfaceIds</code></td><td>string[] (opt)</td><td>Required when <code>inventoryKind = "surface-ids"</code>.</td></tr>
-              <tr><td><code>dispatchMap</code></td><td>object (opt)</td><td>Required when <code>inventoryKind = "dispatch-map"</code>.</td></tr>
-              <tr><td><code>artifactKind</code></td><td>string (opt)</td><td>Freeform label for the source artifact (e.g. <code>codegen</code>, <code>handwritten</code>).</td></tr>
+              <tr><td><code>surfaceIds</code></td><td>string[] (opt)</td><td>Required when <code>inventoryKind = "surface-ids"</code>. With <code>dispatch-map</code> it is optional: list the dispatcher's own surface here, or it reads as a retirement candidate.</td></tr>
+              <tr><td><code>dispatchMap</code></td><td>array (opt)</td><td>Entries of <code>{ intent, surfaceId }</code>. Required when <code>inventoryKind = "dispatch-map"</code>.</td></tr>
+              <tr><td><code>artifactKind</code></td><td>enum (opt)</td><td>The kind of change behind this inventory: <code>code</code>, <code>skill</code>, <code>lesson</code>, <code>fixture</code>, <code>mcp</code> or <code>contract</code>.</td></tr>
             </tbody>
           </table>
         </div>
@@ -282,12 +315,12 @@ Content-Type: application/json
           <table class="guide-table">
             <thead><tr><th>Field</th><th>Shape</th><th>Notes</th></tr></thead>
             <tbody>
-              <tr><td><code>agentId</code></td><td>string (opt)</td><td>Restrict the scan to one agent. Omit to scan all.</td></tr>
+              <tr><td><code>agentId</code></td><td>string (opt)</td><td>Whose structural inventory to compare against. It does not filter the events. Omit it and the inventory fields are <code>null</code>.</td></tr>
               <tr><td><code>since</code></td><td>ISO 8601 (opt)</td><td>Inclusive lower bound on events considered.</td></tr>
-              <tr><td><code>until</code></td><td>ISO 8601 (opt)</td><td>Exclusive upper bound on events considered.</td></tr>
-              <tr><td><code>asOf</code></td><td>ISO 8601 (opt)</td><td>Contract and inventory versions to compare against (defaults to latest).</td></tr>
-              <tr><td><code>record</code></td><td>boolean (opt)</td><td>Persist the scan as an event.</td></tr>
-              <tr><td><code>artifactKind</code></td><td>string (opt)</td><td>Restrict to inventories with this kind label.</td></tr>
+              <tr><td><code>until</code></td><td>ISO 8601 (opt)</td><td>Inclusive upper bound on events considered. With <code>record: true</code> it defaults to <code>asOf</code> and may not be later.</td></tr>
+              <tr><td><code>asOf</code></td><td>ISO 8601 (opt)</td><td>Use the inventory as it stood at this time (defaults to latest). The contract is always the current one.</td></tr>
+              <tr><td><code>record</code></td><td>boolean (opt)</td><td>Keep this scan in the coverage history. Needs <code>agentId</code>.</td></tr>
+              <tr><td><code>artifactKind</code></td><td>enum (opt)</td><td>Labels the recorded scan with the kind of change behind it. It filters nothing.</td></tr>
             </tbody>
           </table>
         </div>
@@ -300,7 +333,7 @@ Content-Type: application/json
             <tbody>
               <tr><td><code>surfaceId</code></td><td>string (req)</td><td>The surface to propose candidates for.</td></tr>
               <tr><td><code>since</code></td><td>ISO 8601 (opt)</td><td>Inclusive lower bound on the traffic window.</td></tr>
-              <tr><td><code>until</code></td><td>ISO 8601 (opt)</td><td>Exclusive upper bound.</td></tr>
+              <tr><td><code>until</code></td><td>ISO 8601 (opt)</td><td>Inclusive upper bound.</td></tr>
             </tbody>
           </table>
         </div>

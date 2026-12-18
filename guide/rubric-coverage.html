@@ -97,6 +97,7 @@
         <li><span class="s-num">25</span><a href="./outcome-delivery" class="s-ttl">Outcome delivery</a></li>
         <li><span class="s-num">26</span><a href="./compaction" class="s-ttl">Compaction &amp; husking</a></li>
         <li><span class="s-num">27</span><a href="./dashboard" class="s-ttl">The dashboard</a></li>
+        <li><span class="s-num">28</span><a href="./running-the-lens" class="s-ttl">Running the lens</a></li>
       </ol>
     </aside>
 
@@ -120,39 +121,51 @@
         </p>
 
         <p>
-          <code>rubricDispatch</code> scopes a rubric per facet without enumerating the members in the contract:
+          <code>rubricDispatch</code> scopes a rubric per facet. The contract lists which values exist, and the rubric for each value is found by its name:
         </p>
 
         <pre><code>{
   "id": "signal-quality",
   "scoring": "llm-judge",
-  "rubricRef": "gs://rubrics/signal-general.md",
+  "rubricRef": "rubrics/signal-general.md",
   "rubricDispatch": {
     "facet": "signal.name",
-    "refsFrom": "gs://rubrics/signal-alert/",
-    "refs": { "Morning Routine": "gs://rubrics/pinned/morning.md" }
+    "refsFrom": "rubrics/signal-alert/",
+    "refs": { "Morning Routine": "rubrics/pinned/morning.md" }
   }
 }</code></pre>
+
+        <p>The surface declares the values in its <code>cohortTags</code>:</p>
+
+        <pre><code>"cohortTags": [
+  "signal.name=Daily Summary",
+  "signal.name=Weather Advisory",
+  "signal.name=Morning Routine"
+]</code></pre>
+
+        <p>
+          Who runs the judge decides which paths work. A judge the lens runs reads files under <code>APERTURE_RUBRIC_DIR</code> only, by relative path, and cannot open a bucket address. A judge your agent runs fetches its own rubrics, so there a <code>gs://</code> address is fine.
+        </p>
 
         <div class="guide-table-wrap">
           <table class="guide-table">
             <thead><tr><th>Field</th><th>What it declares</th></tr></thead>
             <tbody>
-              <tr><td><code>facet</code></td><td>The cohort-tag key whose per-event value selects the rubric. It has to be a key in the surface's declared <code>cohortTags</code> vocabulary: a bounded identifier, not a human-authored display string with its em-dashes and emoji.</td></tr>
-              <tr><td><code>refsFrom</code></td><td>The bucket a per-facet rubric resolves from by convention. The rubric for value V is <code>refsFrom</code> + the normalized V + <code>.md</code>. Adding a member's rubric is a bucket write, never a contract change.</td></tr>
+              <tr><td><code>facet</code></td><td>The cohort-tag key whose per-event value selects the rubric. Each value has to be declared in the surface's <code>cohortTags</code> as <code>&lt;facet&gt;=&lt;value&gt;</code>. A value you did not declare is scored with the default rubric and its own file is never looked for. Declaring the bare key registers without an error, but matches no value.</td></tr>
+              <tr><td><code>refsFrom</code></td><td>The folder a per-facet rubric is found in. The rubric for value V is <code>refsFrom</code> + the normalized V + <code>.md</code>. For a value you have already declared, adding its rubric only means adding the file. A new value needs a contract change first.</td></tr>
               <tr><td><code>refs</code></td><td>Optional pins that override the convention for named values. Keys are matched in their normalized form, so pinning <code>Morning Routine</code> addresses the same rubric identity the convention would.</td></tr>
             </tbody>
           </table>
         </div>
 
         <p>
-          The dimension's own <code>rubricRef</code> is re-cast as the required default. An unknown or unmatched facet is scored against it rather than skipped, because skipping would manufacture the judge-liveness hole the instrument exists to close. It is scored, marked, and counted.
+          The dimension's own <code>rubricRef</code> becomes the default, and <code>rubricDispatch</code> cannot be registered without it. An unknown or unmatched facet is scored against it rather than skipped, because skipping would manufacture the judge-liveness hole the instrument exists to close. It is scored, marked, and counted.
         </p>
 
         <h3 id="one-normalization">The shared normalization</h3>
 
         <p>
-          A facet value and its filename have to address the same rubric, so both the dispatch and the drafter that writes the bucket file call one function. It folds Unicode and strips combining marks, lowercases, collapses every run of non-alphanumerics to a single hyphen, and trims:
+          A facet value and its filename have to address the same rubric, so both the dispatch and the drafter that names the file call one function. It folds Unicode and strips combining marks, lowercases, collapses every run of non-alphanumerics to a single hyphen, and trims:
         </p>
 
         <pre><code>"Morning Routine"                → morning-routine.md
@@ -204,11 +217,11 @@
         <pre><code>GET /lens/facet-coverage?surfaceId=signal-alert</code></pre>
 
         <p>
-          One report per dispatching dimension. The counts are the readout: <code>facetsSeen</code> against <code>bespokeCount</code>, <code>scoredOnDefault</code> split by reason, <code>untaggedCount</code>, and <code>defaultOnly</code> for the facets that have never had anything but the default. <code>facets</code> carries the per-facet detail, each entry naming its <code>source</code> and, where that is <code>default</code>, its <code>defaultReason</code>.
+          One report per dispatching dimension. The counts are the readout: <code>facetsSeen</code> against <code>bespokeCount</code>, <code>scoredOnDefault</code> for how many judgments used the default, <code>untaggedCount</code>, and <code>defaultOnly</code> for the facets that have never had anything but the default, split into <code>noBespokeRef</code>, <code>unmatchedValue</code> and <code>pinUnresolved</code>. <code>facets</code> carries the per-facet detail, each entry naming its <code>source</code> and, where that is <code>default</code>, its <code>defaultReason</code>.
         </p>
 
         <p>
-          Re-derived per read from the apparatus columns. A surface with no dispatching dimension returns empty rather than zero.
+          Re-derived per read from the apparatus columns. A surface with no dispatching dimension returns empty rather than zero. The exception is a surface whose own judge sends facets without <code>rubricDispatch</code>: it gets one report for the whole surface, with no <code>dimensionId</code> or <code>facet</code>.
         </p>
 
         <h3 id="draft-a-rubric">Draft one</h3>
@@ -221,7 +234,7 @@
 }</code></pre>
 
         <p>
-          The deterministic scaffold is assembled server-side from the contract: the dimensional-context header and the required verdict shape come from <code>rubricDispatch</code> and <code>judgeClaimContract</code>. The narrator contributes the domain grading criteria and nothing else. It has no channel through which to emit a number, so a fabricated threshold is structurally impossible rather than merely unlikely.
+          The deterministic scaffold is assembled server-side from the contract: the dimensional-context header and the required verdict shape come from <code>rubricDispatch</code> and <code>judgeClaimContract</code>. A dimension without <code>rubricDispatch</code> answers <code>400</code>. The narrator contributes the domain grading criteria and nothing else. It has no channel through which to emit a number, so a fabricated threshold is structurally impossible rather than merely unlikely.
         </p>
 
         <p>
@@ -229,7 +242,7 @@
         </p>
 
         <p>
-          Propose-only. The draft goes to the approver gate, and the approved body is what the operator writes to the bucket. The lens never writes the rubric.
+          Propose-only. The draft goes to the approver gate, and the approved body is what the operator saves at <code>refPath</code>. The lens never writes the rubric.
         </p>
 
         <h3 id="the-saturation-audit">Check that it discriminates</h3>
@@ -245,16 +258,16 @@
 }</code></pre>
 
         <p>
-          The audit reads the dimension's declared <code>expectsGrounding</code> axes and, for each, computes the pass-rate of the declared misuse values against the dimension's <code>passThreshold</code>.
+          The audit reads the dimension's declared <code>expectsGrounding</code> axes. For each one it tells you whether the judge fails the outputs you said should fail. Each grounding column also has to be declared in the surface's <code>substrateColumns</code>, or the contract is refused.
         </p>
 
         <div class="guide-table-wrap">
           <table class="guide-table">
             <thead><tr><th>Per axis</th><th>Means</th></tr></thead>
             <tbody>
-              <tr><td><code>blind</code></td><td>The misuse passes at or above the blind threshold, 0.5 by default. The judge is letting it through.</td></tr>
+              <tr><td><code>blind</code></td><td>The judge is letting the misuse through. You can set how much is too much with <code>blindPassRateThreshold</code>.</td></tr>
               <tr><td><code>discriminating</code></td><td>The misuse reliably fails.</td></tr>
-              <tr><td><code>unverified</code></td><td>Too few misuse samples, five by default, or no declared <code>passThreshold</code>. Honest-null, not a pass.</td></tr>
+              <tr><td><code>unverified</code></td><td>Too few misuse samples (<code>minMisuseSamples</code>), or no declared <code>passThreshold</code>. It means not known. It is not a pass.</td></tr>
             </tbody>
           </table>
         </div>
@@ -264,8 +277,8 @@
         </p>
 
         <div class="guide-callout">
-          <span class="callout-label">The verdict is a pass-rate</span>
-          An earlier version of this check asked whether the score varies with the axis at all. That is the wrong question. A judge scoring the misuse 8.4 against a correct 9 varies significantly and still passes the misuse. Separability is not adequate penalization. The verdict is the pass-rate, which is also robust to a judge catching some of the misuse for an unrelated reason: it still reads blind on the fraction it lets through.
+          <span class="callout-label">A lower score is not enough</span>
+          A judge can score a wrong answer 8.4 and a correct one 9. It noticed the difference, and it still let the wrong answer pass. That judge reads <code>blind</code> here. What counts is whether a wrong answer fails, so when you fix the rubric, check that the misuse now scores below the dimension's <code>passThreshold</code>.
         </div>
 
         <p>
@@ -303,7 +316,7 @@
         </p>
 
         <p>
-          What comes back is a focused sub-reviewer plus a registrable fan-out fragment: a separate <code>role: 'judge'</code> surface, its routing, and the <code>judgeSurfaceId</code> link that attaches it to the subject dimension. It appends. The holistic rubric is never replaced, because a focused judge that replaced it would trade one blind spot for another.
+          What comes back is a focused sub-reviewer plus a registrable fan-out fragment: a separate <code>role: 'judge'</code> surface, its routing, and the <code>judgeSurfaceId</code> link that attaches it to the subject dimension. They are in <code>fanOut</code> as <code>newJudgeSurface</code>, <code>newRouting</code> and <code>subjectDimensionLink</code>: merge them into the contract and register it. It appends. The holistic rubric is never replaced, because a focused judge that replaced it would trade one blind spot for another.
         </p>
 
         <p>
@@ -312,13 +325,13 @@
 
         <div class="guide-callout">
           <span class="callout-label">What a misuse value has to be</span>
-          The audit keys on the grounding value, so a declared misuse value only discriminates when it is a value the producer consumed that correlates with the wrong output. A value that labels the grounding <em>situation</em> instead admits both a faithful and a faulty output under the same value: the pass-rate mixes the two, lands near half, and mislabels the judge blind. Such an axis is auditable only when the events are scoped to the faulty arm first.
+          Declare a value that always means the output is wrong. If the same value appears on both right and wrong outputs, the audit mixes the two and can call a good judge blind. For such an axis, narrow the read to the faulty outputs first, with <code>correlationIdPrefix</code>.
         </div>
 
         <h2 id="reading-the-output">Reading the output</h2>
 
         <p>
-          Three apparatus columns are stamped on every dispatched judgment. They are reserved, so a contract may not declare them.
+          These columns are stamped on dispatched judgments. They are reserved, so a contract may not declare them. A judge your agent runs gets them only when you pass <code>rubricDispatch</code> to <code>reportOutcome</code>.
         </p>
 
         <div class="guide-table-wrap">
@@ -326,8 +339,8 @@
             <thead><tr><th>Column</th><th>Carries</th></tr></thead>
             <tbody>
               <tr><td><code>judge.rubric_source</code></td><td><code>facet</code> or <code>default</code>.</td></tr>
-              <tr><td><code>judge.rubric_facet</code></td><td>The facet value the event dispatched on.</td></tr>
-              <tr><td><code>judge.rubric_default_reason</code></td><td>One of the four reasons, when the source was <code>default</code>.</td></tr>
+              <tr><td><code>judge.rubric_facet</code></td><td>The facet value the event dispatched on. Absent when the event had no facet tag.</td></tr>
+              <tr><td><code>judge.rubric_default_reason</code></td><td>Why, when the source was <code>default</code>. Absent otherwise.</td></tr>
             </tbody>
           </table>
         </div>
@@ -338,7 +351,7 @@
         </div>
 
         <p>
-          Two of the attention spine's twenty-six sources file from here. <code>rubric-gap</code> is a declared facet riding the default with no bespoke rubric authored, and it mints an <code>author-rubric</code> proposal. <code>rubric-ref-broken</code> is a reference that no longer resolves, and it mints <code>fix-rubric-ref</code>. See <a href="./attention-spine">The attention spine</a>.
+          Two of the attention spine's sources file from here. <code>rubric-gap</code> is a declared facet riding the default with no bespoke rubric authored, and it mints an <code>author-rubric</code> proposal. <code>rubric-ref-broken</code> is a reference that no longer resolves, and it mints <code>fix-rubric-ref</code>. See <a href="./attention-spine">The attention spine</a>.
         </p>
 
         <h2 id="reference">Reference</h2>

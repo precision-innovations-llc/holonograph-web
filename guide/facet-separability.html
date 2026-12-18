@@ -97,6 +97,7 @@
         <li><span class="s-num">25</span><a href="./outcome-delivery" class="s-ttl">Outcome delivery</a></li>
         <li><span class="s-num">26</span><a href="./compaction" class="s-ttl">Compaction &amp; husking</a></li>
         <li><span class="s-num">27</span><a href="./dashboard" class="s-ttl">The dashboard</a></li>
+        <li><span class="s-num">28</span><a href="./running-the-lens" class="s-ttl">Running the lens</a></li>
       </ol>
     </aside>
 
@@ -120,17 +121,17 @@
         </p>
 
         <p>
-          So the audit intervenes. Over a joint-state panel, events labelled by which facets' defects were injected, it reads each direction separately: how much facet F's score moves when F's own defect is injected, against how much it moves when G's is.
+          So the audit intervenes. Over a joint-state panel, events labelled by which facets' defects were injected, it reads each direction separately: does a defect in one facet disturb the other facet's score, and does that hold the other way round.
         </p>
 
         <div class="guide-table-wrap">
           <table class="guide-table">
-            <thead><tr><th>Verdict</th><th>Signature</th><th>What it means</th><th>What to do</th></tr></thead>
+            <thead><tr><th>Verdict</th><th>What was seen</th><th>What it means</th><th>What to do</th></tr></thead>
             <tbody>
-              <tr><td><code>separable</code></td><td>Both ratios low</td><td>Independent axes.</td><td>Keep both.</td></tr>
-              <tr><td><code>collinear-collapse</code></td><td>Both high, symmetric</td><td>One axis wearing two names.</td><td>Rejoin. This is the only verdict where rejoining is right.</td></tr>
-              <tr><td><code>asymmetric-subsumption</code></td><td>One high, one low</td><td>The high-ratio facet subsumes the low one: a prerequisite or constituent relationship, not a duplicate.</td><td>Keep both. The subsumed one is the sharp sub-dimension; the other is the catch-all.</td></tr>
-              <tr><td><code>unverified</code></td><td>Undersampled, a dead own-axis, or a compensatory coupling</td><td>Not established.</td><td>Nothing yet. Reported rather than rounded to separable.</td></tr>
+              <tr><td><code>separable</code></td><td>Neither defect disturbs the other's score</td><td>Independent axes.</td><td>Keep both.</td></tr>
+              <tr><td><code>collinear-collapse</code></td><td>Each defect moves both scores alike</td><td>One axis wearing two names.</td><td>Rejoin. This is the only verdict where rejoining is right.</td></tr>
+              <tr><td><code>asymmetric-subsumption</code></td><td>One score reacts to both defects, the other only to its own</td><td>The facet that reacts to both contains the other: a prerequisite or constituent relationship, not a duplicate.</td><td>Keep both. The subsumed one is the sharp sub-dimension; the other is the catch-all.</td></tr>
+              <tr><td><code>unverified</code></td><td>Too few samples, or a score that did not react to its own defect or reacted the wrong way</td><td>Not established.</td><td>Nothing yet. Reported rather than rounded to separable.</td></tr>
             </tbody>
           </table>
         </div>
@@ -170,7 +171,7 @@
         </p>
 
         <p>
-          Data-gated. A pair below the minimum sample floor reads <code>undersampled</code> and a dimension with no variance reads <code>no-variance</code>, with a pointer at the saturation audit, since a dimension that never moves is usually a blind judge rather than a redundant one. The screen withholds rather than fires on a thin panel.
+          Data-gated. A pair below the minimum sample floor reads <code>undersampled</code> and a dimension with no variance reads <code>no-variance</code>, with a pointer at the saturation audit, since a dimension that never moves is usually a blind judge rather than a redundant one. The residual localization skips the lens's own columns and columns that behave like an id, and lists them in <code>excludedColumns</code>. The screen withholds rather than fires on a thin panel.
         </p>
 
         <h3 id="certify-the-pair">Certify the pair</h3>
@@ -189,7 +190,7 @@
         </p>
 
         <p>
-          <code>provenance</code> defaults to <code>all</code>, so a replay or emitted panel is in scope, and <code>correlationIdPrefix</code> scopes to one. <code>options</code> takes the cell-size floor and the ratio cutoffs where a surface needs them; the defaults are conservative.
+          <code>provenance</code> defaults to <code>all</code>, so a replay or emitted panel is in scope, and <code>correlationIdPrefix</code> scopes to one. <code>options</code> takes the minimum sample and the cutoffs where a surface needs its own; the defaults are conservative.
         </p>
 
         <p>
@@ -207,11 +208,36 @@
 { "surfaceId": "classify-intent" }</code></pre>
 
         <p>
-          The audit is expensive and offline. The monitor is the cheap online guard on it. Over per-event defect co-firing it returns, per dimension pair, the co-trigger counts and a <code>phi</code> coupling adjusted for how often each dimension fires on its own, which is what separates real coupling from a shared score floor, plus the signal for a pair collapsing toward collinear while live.
+          The audit is expensive and offline. The monitor is the cheap online guard on it. Over per-event defect co-firing it returns, per dimension pair, how often the two fail together and a <code>relationship</code>. Two dimensions that both fail often will overlap by chance, and the monitor allows for that.
+        </p>
+
+        <div class="guide-table-wrap">
+          <table class="guide-table">
+            <thead><tr><th>Relationship</th><th>What it says</th></tr></thead>
+            <tbody>
+              <tr><td><code>independent</code></td><td>The two fail separately.</td></tr>
+              <tr><td><code>partially-coupled</code>, <code>strongly-coupled</code></td><td>They tend to fail together.</td></tr>
+              <tr><td><code>collinear-live</code></td><td>They now always fail together. A pair you split has become one. Run the audit again.</td></tr>
+              <tr><td><code>anti-coupled</code></td><td>When one fails, the other tends to pass.</td></tr>
+              <tr><td><code>unverified</code></td><td>Too little data to say.</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <p>
+          Give it the characterized band as <code>expectedBands</code> and it returns a drift verdict proposing a re-run of the audit. Run the audit with <code>persist: true</code> and it closes the loop itself: the audit also runs the monitor over the same window and appends a durable characterization record merging the verdict with the co-trigger band per pair, which is what the monitor reads back. <code>bandTolerance</code> sets how far a pair may move before it counts as drift, 0.1 by default.
         </p>
 
         <p>
-          Give it the characterized band as <code>expectedBands</code> and it returns a drift verdict proposing a re-run of the audit. Run the audit with <code>persist: true</code> and it closes the loop itself: the audit also runs the monitor over the same window and appends a durable characterization record merging the verdict with the co-trigger band per pair, which is what the monitor reads back. <code>bandTolerance</code> sets the band's half-width, 0.1 by default.
+          To give bands yourself, key each one by the two dimension ids in alphabetical order, joined with <code>~</code>. The answer's <code>bandSource</code> says which band was used: <code>operator</code>, <code>characterization</code> or <code>none</code>.
+        </p>
+
+        <pre><code>"expectedBands": {
+  "hrv-provenance~place-identity": { "coTriggerRateLo": 0.02, "coTriggerRateHi": 0.10 }
+}</code></pre>
+
+        <p>
+          With <code>none</code> there is no drift verdict, because there is nothing to compare with.
         </p>
 
         <p>
@@ -235,6 +261,14 @@
           The lens cannot adjudicate which party is right, and does not try. It points at the interaction, notes that a focused judge on that field would isolate it, and routes to review. Cohorts below the sample floor are withheld.
         </p>
 
+        <p>Some columns are never tested. <code>excludedColumns</code> lists each one with its reason:</p>
+
+        <ul>
+          <li><code>apparatus-reserved</code>: the lens owns the column.</li>
+          <li><code>declared-identifier</code>: you declared it with <code>semantic: "identifier"</code>. Do this for hashes, record ids and case numbers (lens 0.52.2).</li>
+          <li><code>identifier-like</code>: you did not declare it, but nearly every record has its own value.</li>
+        </ul>
+
         <h2 id="reading-the-output">Reading the output</h2>
 
         <p>
@@ -255,7 +289,7 @@
             <tbody>
               <tr><td><code>POST /lens/redundancy/screen</code></td><td>The collinearity matrix, with a scrap-pick and residual localization per collinear pair.</td></tr>
               <tr><td><code>POST /lens/facet-topology/audit</code></td><td>The interventional audit. Returns a verdict per unordered pair; <code>persist: true</code> also records the characterization and its band.</td></tr>
-              <tr><td><code>POST /lens/pairwise-monitor/run</code></td><td>The online guard: co-trigger counts, the adjusted <code>phi</code> coupling, and a drift verdict against the characterized band.</td></tr>
+              <tr><td><code>POST /lens/pairwise-monitor/run</code></td><td>The online guard: how often each pair fails together, their relationship, and a drift verdict against the characterized band.</td></tr>
               <tr><td><code>POST /lens/contested-cohort/screen</code></td><td>Cohorts where the judge systematically rejects the producer, with the producer's within-cohort consistency.</td></tr>
             </tbody>
           </table>

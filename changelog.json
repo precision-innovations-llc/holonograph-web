@@ -6,6 +6,16 @@
   },
   "releases": [
     {
+      "track": "lens", "version": "0.52.2", "date": "2026-12-18",
+      "title": "A license, your own datastore, and a token for the agent",
+      "notes": [
+        "Licensed builds read a signed license file. For 30 days before the end date the dashboard says so, and for 30 days after it everything still works. Then the dashboard, reports, evaluations and contract changes close. The agent's model calls and recording never stop, and a renewed file opens everything again within 30 seconds, without a restart.",
+        "Records live in a datastore. The lens now connects to PostgreSQL, managed or your own, and an existing store moves in with every record read back and compared. One conversation's records can be erased for good, after a plan that shows exactly what would go and what would stay readable.",
+        "The agent gets a token of its own, which makes model calls, records what happened and reads the contract. It cannot change how it is measured, approve findings, or read or delete records.",
+        "A column can be declared an identifier: a hash, a record id, a case number. It stays on every record and is never tested as a cause. The lens's own calls are recorded as evaluation again, and a contract change re-checks only the surfaces that changed."
+      ]
+    },
+    {
       "track": "sdk", "version": "0.29.0", "date": "2026-12-02",
       "title": "A seam hook, failed calls on the record, and your own resource attributes",
       "notes": [
