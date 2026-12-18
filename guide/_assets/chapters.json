@@ -144,8 +144,8 @@
       "slug": "judge-modes",
       "title": "Judge modes and reflection",
       "group": "Judge validity",
-      "status": "design",
-      "blurb": "Four modes on two axes, and the third cell: a capped retry granted per cell, never defaulted."
+      "status": "live",
+      "blurb": "Judges the lens runs, judges your agent runs, the gate between them, and reflection, which is planned."
     },
     {
       "num": "19",
@@ -169,7 +169,7 @@
       "title": "The attention spine",
       "group": "Seams and soak",
       "status": "live",
-      "blurb": "One operator lifecycle over twenty-six sources of findings."
+      "blurb": "One operator lifecycle over every finding the lens produces."
     },
     {
       "num": "22",
@@ -217,7 +217,15 @@
       "title": "The dashboard",
       "group": "Operational utilities",
       "status": "live",
-      "blurb": "Four tabs, fourteen slide-overs, and the documented read behind every panel."
+      "blurb": "Four tabs, the panels that open over them, and the documented read behind each."
+    },
+    {
+      "num": "28",
+      "slug": "running-the-lens",
+      "title": "Running the lens",
+      "group": "Operational utilities",
+      "status": "live",
+      "blurb": "Storage, tokens, the license, updates, backups, erasing and limits."
     }
   ]
 }

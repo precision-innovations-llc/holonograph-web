@@ -97,6 +97,7 @@
         <li><span class="s-num">25</span><a href="./outcome-delivery" class="s-ttl">Outcome delivery</a></li>
         <li><span class="s-num">26</span><a href="./compaction" class="s-ttl">Compaction &amp; husking</a></li>
         <li><span class="s-num">27</span><a href="./dashboard" class="s-ttl">The dashboard</a></li>
+        <li><span class="s-num">28</span><a href="./running-the-lens" class="s-ttl">Running the lens</a></li>
       </ol>
     </aside>
 
@@ -128,7 +129,7 @@
         </ul>
 
         <p>
-          <strong>Routings</strong> are declared once at the contract <em>root</em>, not inside a surface. Each entry names the surface it applies to by <code>surfaceId</code>, and may carry a multiplex array for head-to-head comparison. See <a href="./multiplexer">The multiplexer</a>.
+          <strong>Routings</strong> are declared once at the contract <em>root</em>, not inside a surface. Each entry names the surface it applies to by <code>surfaceId</code>, and its <code>lightSourceId</code> is either one model or a list of models for head-to-head comparison. In a list, the first is the primary. See <a href="./multiplexer">The multiplexer</a>.
         </p>
 
         <div class="guide-callout">
@@ -141,7 +142,7 @@
         </p>
 
         <p>
-          Contracts are versioned by replacement, not mutation: you register a new contract, the agent identifier stays, and Holonograph records a <code>versionId</code> so past events remain readable against the shape they were captured under.
+          Contracts are versioned by replacement, not mutation: you register a new contract, the agent identifier stays, and Holonograph records a <code>versionId</code> so past events remain readable against the shape they were captured under. Two fields only affect how the dashboard displays things, <code>pricing</code> and <code>dataPinColumnPrefixes</code>, so changing them creates no new version.
         </p>
 
         <h2 id="why-it-matters">Why it matters</h2>
@@ -151,7 +152,7 @@
         </p>
 
         <ul>
-          <li><strong>Ingest is validated.</strong> Ingested events are validated against the contract's declared dimensions and columns; anything that doesn't match is flagged, not silently accepted.</li>
+          <li><strong>Mismatches become visible.</strong> An event that carries an undeclared dimension or column is still stored. The reads then show it: <code>GET /lens/emission</code> lists columns that arrive undeclared or are declared and never arrive, and the topology scan does the same for dimensions and tags.</li>
           <li><strong>Coverage becomes measurable.</strong> The <a href="./topology-scanner">topology scanner</a> compares what you <em>declared</em> against what the lens <em>observed</em> and surfaces the gaps: declared-but-never-observed dimensions, observed-but-never-declared ones, retirement candidates. That whole comparison exists because there is a contract to compare against.</li>
         </ul>
 
@@ -164,7 +165,7 @@
 
         <h3 id="register-or-replace">Register or replace</h3>
         <p>
-          Send the contract JSON via the SDK or directly to the endpoint. Registration replaces the previous version for the same <code>agentId</code>; the response returns a <code>ContractSummary</code> reflecting the newly-active shape.
+          Send the contract JSON via the SDK or directly to the endpoint. Registration replaces the previous version for the same <code>agentId</code>; the response returns a <code>ContractSummary</code> of the newly active shape, plus a <code>receipt</code> with <code>actor</code>, <code>contractRevision</code> and <code>appliedAt</code>. It takes effect at once. A field name the contract does not know is ignored, not refused, so check <code>dimensionIds</code> in the reply.
         </p>
 
         <pre><code>// SDK
@@ -196,7 +197,7 @@ const summary = await client.contract.register({
         <h3 id="what-a-dimension-declares">What a dimension declares</h3>
 
         <p>
-          The example above declares the minimum. A dimension carries eleven fields, and most of the lens's judge-side analysis keys on them: the rubric it scores against, the threshold it passes at, the gate it drives, the grounding it claims to depend on, and the judge surface that produces its verdict.
+          The example above declares the minimum. A dimension can carry more, and most of the lens's judge-side analysis keys on them: the rubric it scores against, the threshold it passes at, the gate it drives, the grounding it claims to depend on, and the judge surface that produces its verdict.
         </p>
 
         <div class="guide-table-wrap">
@@ -208,7 +209,7 @@ const summary = await client.contract.register({
               <tr><td><code>scoring</code></td><td>enum (req)</td><td><code>exact-match</code>, <code>llm-judge</code> or <code>custom</code>. Sets the score codomain, and gates which of the fields below are legal.</td></tr>
               <tr><td><code>rubricRef</code></td><td>string (opt)</td><td>Path to the rubric, for <code>llm-judge</code>. When the dimension is a live gate, registration <em>resolves and reads</em> the file: an unresolvable gate rubric is rejected at <code>POST</code>, not warned about at runtime. A relative path resolves against the daemon's rubric root. A non-gated ref is left to your own eval pipeline and is not resolved.</td></tr>
               <tr><td><code>passThreshold</code></td><td>number (opt)</td><td>Where this dimension passes, on the <code>scoring</code> strategy's scale. Omit for pass/fail-only dimensions. Registration rejects an out-of-range value, which is what catches a <code>0.5</code> meant as a probability on a 0&ndash;10 judge.</td></tr>
-              <tr><td><code>gatePolicy</code></td><td>object (opt)</td><td>Makes this dimension a live gate: the gateway grades the response inline in the declared <code>activeRunModes</code> and takes <code>failureAction</code>, one of <code>retry</code>, <code>flag</code> or <code>block</code>, when the score falls below the gate's own <code>passThreshold</code>. Absent, or <code>enabled: false</code>, leaves the dimension drift-monitoring only. See <a href="./judge-modes">Judge modes</a>.</td></tr>
+              <tr><td><code>gatePolicy</code></td><td>object (opt)</td><td>Makes this dimension a live gate: the gateway grades the response inline in the declared <code>activeRunModes</code> and takes <code>failureAction</code>, one of <code>retry</code>, <code>flag</code> or <code>block</code>, when the score falls below the gate's own <code>passThreshold</code>. The policy must also carry the section named after that action. <code>activeRunModes</code> defaults to <code>["production"]</code> and cannot include <code>replay</code>. Absent, or <code>enabled: false</code>, leaves the dimension drift-monitoring only. See <a href="./judge-modes">Judge modes</a>.</td></tr>
               <tr><td><code>valueDomain</code></td><td>object (opt)</td><td>The legal value set, checked before any scorer runs. An out-of-domain value is forced to <code>passed: false</code> with a structured rationale, so a hallucinated-brand check costs nothing and never reaches a judge call. <code>kind: 'enum'</code> is the only variant today.</td></tr>
               <tr><td><code>rubricDispatch</code></td><td>object (opt)</td><td>Facet-scoped rubric selection for <code>llm-judge</code>: <code>facet</code> names a declared cohort-tag key, <code>refsFrom</code> the bucket a per-facet rubric resolves from by convention, <code>refs</code> optional pins. <code>rubricRef</code> then becomes the required default an unmatched facet falls back to, so a judge never silently skips. Requires <code>rubricRef</code>; rejected on any other strategy.</td></tr>
               <tr><td><code>judgeClaimContract</code></td><td>object (opt)</td><td>Declares the judge claim-instrumented: it owes the structured assertions named in <code>assertionKinds</code> as fields rather than prose. Its presence is what flips the deterministic reliability checks from honest-null to reading the field. Valid only on <code>llm-judge</code>. See <a href="./sdk-reference#verdict-reliability">Verdict reliability</a>.</td></tr>
@@ -234,9 +235,126 @@ Content-Type: application/json
 
 { "agentId": "billing-triage", "surfaces": [ ... ], "routings": [ ... ] }</code></pre>
 
+        <h3 id="what-else-a-surface-declares">What else a surface declares</h3>
+
+        <p>
+          Only <code>id</code> and at least one dimension are required. These are the optional fields:
+        </p>
+
+        <div class="guide-table-wrap">
+          <table class="guide-table">
+            <thead><tr><th>Field</th><th>Shape</th><th>What it declares</th></tr></thead>
+            <tbody>
+              <tr><td><code>description</code></td><td>string</td><td>What this surface evaluates.</td></tr>
+              <tr><td><code>status</code></td><td>enum</td><td><code>active</code> (default), <code>forward-declared</code> for a surface that is not live yet, or <code>deprecated</code> for one on its way out. The topology scan reads it before it proposes a surface for retirement.</td></tr>
+              <tr><td><code>cohortTags</code>, <code>substrateColumns</code></td><td>array</td><td>The labels and the columns this surface uses. Both may be empty.</td></tr>
+              <tr><td><code>renamedFrom</code></td><td>string[]</td><td>Ids this surface used to have. Records and triage under an old id then carry over to the new one.</td></tr>
+              <tr><td><code>role</code></td><td><code>"judge"</code></td><td>Marks a surface that grades other surfaces. It must have an entry in <code>routings</code>.</td></tr>
+              <tr><td><code>judgePendingStalenessMs</code></td><td>number</td><td>How long a pending verdict may wait before the lens reports that the judge worker may have stopped. Without it, a pending verdict is never reported as stale. See <a href="./judge-modes">Judge modes</a>.</td></tr>
+              <tr><td><code>captureJudgedFailures</code></td><td>boolean</td><td>Lets the <a href="./lessons-pipeline">lessons pipeline</a> collect this surface&rsquo;s judged failures. Off by default.</td></tr>
+              <tr><td><code>postOutcomeStages</code></td><td>string[]</td><td>The delivery stages an outcome passes through after this surface. Each name refers to the contract&rsquo;s own <code>postOutcomeStages</code> map. See <a href="./outcome-delivery">Outcome delivery</a>.</td></tr>
+              <tr><td><code>trajectoryPolicy</code></td><td>object</td><td>Your refusal and re-ask phrases, and the tools available, for the multi-turn read.</td></tr>
+              <tr><td><code>removedDimensions</code>, <code>removedCohortTags</code></td><td>array</td><td>What you stopped measuring, and why. See <a href="#retiring-a-dimension">Retiring a dimension</a>.</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <p>
+          A routing may also carry <code>activeRunModes</code>, the modes in which a list of models is called in full. In any other mode only the primary is called. Leave it out and every mode calls them all. A routing that names a vendor with no key on this deployment is refused with <code>400</code>.
+        </p>
+
+        <h3 id="prices">Prices</h3>
+
+        <p>
+          <code>pricing</code> is one table for the whole contract, at the root beside <code>surfaces</code>. Each key is a model id in full and must match exactly. Prices are US dollars per million tokens, and the two cache prices are optional:
+        </p>
+
+        <pre><code>"pricing": {
+  "anthropic/claude-opus/4-8": {
+    "perMillionInput": 5,
+    "perMillionOutput": 25,
+    "perMillionCacheRead": 0.5,
+    "perMillionCacheWrite": 6.25
+  }
+}</code></pre>
+
+        <p>
+          The dashboard uses the table to compare what models cost. It writes no cost on a record and affects no analysis. Without it the dashboard shows token counts only.
+        </p>
+
+        <h3 id="system-surfaces">System surfaces</h3>
+
+        <p>
+          With drafting on, the lens calls models itself to draft skills, lessons and fixtures. <code>systemSurfaces</code>, also at the contract root, says which model does each job. The surface ids are yours to choose and must differ from your own surfaces:
+        </p>
+
+        <pre><code>"systemSurfaces": {
+  "skillDrafting":     { "surfaceId": "system.skill",   "lightSourceId": "anthropic/claude-opus/4-8" },
+  "lessonDrafting":    { "surfaceId": "system.lesson",  "lightSourceId": "anthropic/claude-opus/4-8" },
+  "fixtureGeneration": { "surfaceId": "system.fixture", "lightSourceId": "anthropic/claude-opus/4-8" }
+}</code></pre>
+
+        <div class="guide-table-wrap">
+          <table class="guide-table">
+            <thead><tr><th>Key</th><th>Needed</th><th>What it does</th></tr></thead>
+            <tbody>
+              <tr><td><code>skillDrafting</code></td><td>Whenever the section is present</td><td>Drafts skills.</td></tr>
+              <tr><td><code>lessonDrafting</code></td><td>When drafting is on</td><td>Drafts lessons.</td></tr>
+              <tr><td><code>fixtureGeneration</code></td><td>When drafting is on</td><td>Drafts test fixtures.</td></tr>
+              <tr><td><code>codeChangeRecommendationDrafting</code></td><td>No</td><td>Drafts code-change recommendations.</td></tr>
+              <tr><td><code>blastRadiusJudging</code></td><td>No</td><td>Rates how much harm a wrong answer on a surface would do.</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <p>
+          Register the contract first, then set <code>APERTURE_ENABLE_LESSONS=true</code>, which is off by default. While it is on, a contract missing any of the first three is refused with <code>400</code>. See <a href="./running-the-lens">Running the lens</a> for settings.
+        </p>
+
+        <h3 id="calls-the-lens-makes-itself">Calls the lens makes itself</h3>
+
+        <p>
+          With drafting on, the lens makes model calls of its own. They use your vendor key, run under run mode <code>eval</code>, and never count in your agent&rsquo;s results. Some write the drafts. The others rate risk: after a contract change, the lens asks a model how serious a wrong answer would be on each surface that is new, or whose description or dimensions changed. Each rating leaves two records on the surface <code>system:blast-radius-judging</code>:
+        </p>
+
+        <ul>
+          <li>The call itself, with its model and tokens.</li>
+          <li>A receipt whose <code>lensVersion</code> is <code>topology-coordination-v1</code>. It is not a model call, so it has no model and no tokens.</li>
+        </ul>
+
+        <h3 id="retiring-a-dimension">Retiring a dimension</h3>
+
+        <p>
+          A dimension has no <code>status</code>. To stop measuring one, take it out of <code>dimensions</code>, add it to the surface&rsquo;s <code>removedDimensions</code>, and register the contract again. A surface must keep at least one dimension.
+        </p>
+
+        <pre><code>{
+  "id": "classify-intent",
+  "dimensions": [
+    { "id": "correctness", "scoring": "llm-judge" }
+  ],
+  "removedDimensions": [
+    { "id": "tone", "removedAt": "2026-12-18", "reason": "No longer scored" }
+  ]
+}</code></pre>
+
+        <p>
+          Only <code>id</code> is required. If something took its place, add <code>supersededBy</code>, for example <code>{ "altitude": "dimension", "id": "helpfulness" }</code>. Cohort tags work the same way through <code>removedCohortTags</code>, with <code>tag</code> in place of <code>id</code>. Past records keep their scores.
+        </p>
+
+        <p>
+          Do remove a dimension you no longer score. A declared judge dimension that gets no score for a whole reporting period raises the finding <code>not-lens-dispatched</code>, which says its judge may not be running.
+        </p>
+
+        <h3 id="who-runs-the-judge">Who runs the judge</h3>
+
+        <p>
+          Your agent may score an <code>llm-judge</code> dimension itself, by calling a judge model and sending the score with the record. The lens treats those scores like any others. Send each dimension&rsquo;s <code>judge</code> as well (model, rubric hash, context scope), so that a change of judge can be told from a change in your agent. See <a href="./sdk-reference#reportoutcome-outcome"><code>reportOutcome</code></a>.
+        </p>
+
         <h3 id="read-back-the-active-contract">Read back the active contract</h3>
         <p>
-          <code>GET /holonograph/contract</code> returns the same <code>ContractSummary</code> shape as the register response. Useful for reconciliation in CI or a startup check.
+          <code>GET /holonograph/contract</code> returns the same <code>ContractSummary</code>, with the <code>versionId</code> in force and without the <code>receipt</code>. Useful for reconciliation in CI or a startup check. That <code>versionId</code> is the value to use as <code>lensVersion</code> on the records you report.
         </p>
 
         <h2 id="reading-the-output">Reading the output</h2>
@@ -252,24 +370,25 @@ Content-Type: application/json
             </thead>
             <tbody>
               <tr><td><code>agentId</code></td><td>string</td><td>The registered agent identifier.</td></tr>
-              <tr><td><code>versionId</code></td><td>string (opt)</td><td>The version this summary reflects. Absent on first registration.</td></tr>
+              <tr><td><code>versionId</code></td><td>string (opt)</td><td>The version in force. On <code>GET</code> only: the register response gives it as <code>receipt.contractRevision</code>.</td></tr>
               <tr><td><code>surfaces[]</code></td><td>array</td><td>One entry per surface in the contract.</td></tr>
               <tr><td><code>surfaces[].id</code></td><td>string</td><td>The surface identifier.</td></tr>
-              <tr><td><code>surfaces[].status</code></td><td>enum</td><td>Whether the surface is active, forward-declared, or retired.</td></tr>
-              <tr><td><code>surfaces[].dimensionCount</code></td><td>number</td><td>Count of declared dimensions.</td></tr>
+              <tr><td><code>surfaces[].status</code></td><td>enum</td><td><code>active</code>, <code>forward-declared</code> or <code>deprecated</code>.</td></tr>
+              <tr><td><code>surfaces[].dimensionCount</code></td><td>number</td><td>Count of declared dimensions. <code>dimensionIds[]</code> lists them.</td></tr>
               <tr><td><code>surfaces[].cohortTagCount</code></td><td>number</td><td>Count of declared cohort tags.</td></tr>
-              <tr><td><code>surfaces[].substrateColumnCount</code></td><td>number</td><td>Count of substrate columns declared for this surface.</td></tr>
-              <tr><td><code>surfaces[].gatedDimensionIds[]</code></td><td>string[]</td><td>Dimensions currently under a governance hold.</td></tr>
-              <tr><td><code>surfaces[].removedDimensions[]</code></td><td>array</td><td>Dimensions removed in this or a prior version, each with a <code>supersededBy</code> reference.</td></tr>
-              <tr><td><code>surfaces[].removedCohortTags[]</code></td><td>array</td><td>Cohort tags removed, each with a <code>supersededBy</code> reference.</td></tr>
-              <tr><td><code>pricing</code></td><td>object (opt)</td><td>Per-surface pricing declarations, if configured.</td></tr>
-              <tr><td><code>systemSurfaces</code></td><td>object (opt)</td><td>System-managed surfaces the contract enables (e.g. drafter, judge).</td></tr>
+              <tr><td><code>surfaces[].substrateColumnCount</code></td><td>number</td><td>Count of substrate columns declared for this surface. <code>substrateColumnIds[]</code> lists them, and <code>substrateColumns[]</code> adds each one&rsquo;s <code>semantic</code>, <code>status</code> and expected emission.</td></tr>
+              <tr><td><code>surfaces[].gatedDimensionIds[]</code></td><td>string[]</td><td>Dimensions whose <code>gatePolicy</code> is enabled.</td></tr>
+              <tr><td><code>surfaces[].removedDimensions[]</code></td><td>array</td><td>Dimensions you recorded as removed, each with a <code>supersededBy</code> reference if it was replaced.</td></tr>
+              <tr><td><code>surfaces[].removedCohortTags[]</code></td><td>array</td><td>Cohort tags you recorded as removed, in the same form.</td></tr>
+              <tr><td><code>pricing</code></td><td>object (opt)</td><td>The contract&rsquo;s price table, if it has one.</td></tr>
+              <tr><td><code>systemSurfaces</code></td><td>object (opt)</td><td>The <a href="#system-surfaces">system surfaces</a> the contract declares.</td></tr>
+              <tr><td><code>lessons</code></td><td>object (opt)</td><td>Whether drafting is available, with the reason when it is not.</td></tr>
             </tbody>
           </table>
         </div>
 
         <p>
-          The <code>supersededBy</code> reference on removed dimensions and cohort tags carries the altitude of the change (surface, dimension, tag) and, where applicable, the id of the replacement, so a later readback of history can tell a promotion from a retirement without ambiguity.
+          A <code>supersededBy</code> reference names the replacement: its <code>altitude</code> (<code>dimension</code> or <code>cohortTag</code>), its <code>id</code>, and its <code>surfaceId</code> if it is on another surface. With no reference, the removal is a plain retirement.
         </p>
 
         <h2 id="reference">Reference</h2>
@@ -282,6 +401,7 @@ Content-Type: application/json
             <tbody>
               <tr><td><code>POST /holonograph/contract</code></td><td>Register or replace the active surface contract for an agent.</td></tr>
               <tr><td><code>GET /holonograph/contract</code></td><td>Read back the active <code>ContractSummary</code>.</td></tr>
+              <tr><td><code>GET /holonograph/contract/version</code></td><td>The <code>versionId</code> alone. Needs the operator&rsquo;s token; an agent reads it from <code>GET /holonograph/contract</code>.</td></tr>
             </tbody>
           </table>
         </div>
@@ -296,7 +416,7 @@ Content-Type: application/json
         <h3 id="error-envelope">Error envelope</h3>
 
         <p>
-          Every error response follows the same shape:
+          Errors from the routes follow one shape:
         </p>
 
         <pre><code>{
@@ -304,6 +424,10 @@ Content-Type: application/json
   "code": "error_code",
   "details": { }
 }</code></pre>
+
+        <p>
+          Two checks run before any route and answer without a <code>code</code>. A missing or wrong token gets <code>401</code> with <code>{ "error": "unauthenticated" }</code>. A missing or unknown run mode gets <code>400</code> with <code>error</code> and <code>reason</code>.
+        </p>
 
         <p>
           <code>4xx</code> covers validation, auth, and not-found. <code>5xx</code> is internal. <code>501</code> means the feature isn't wired on this deployment.

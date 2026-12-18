@@ -7,8 +7,8 @@
 <title>Sidecar / OTel integration · The Guide · Holonograph</title>
 <meta name="description" content="Capturing what doesn't pass through the lens, via OpenTelemetry: baggage propagation, message-attribute fallback, the bounded emit buffer, OTLP export, and delivery-completeness accounting." />
 <meta name="discloses" content="capability-only" />
-<meta name="reflects-version" content="v0.26.0" />
-<meta name="reflects-client-version" content="0.3.0" />
+<meta name="reflects-version" content="v0.52.2" />
+<meta name="reflects-client-version" content="0.29.1" />
 <meta name="status" content="live" />
 <meta name="sign-off-required" content="false" />
 <link rel="canonical" href="https://holonograph.ai/guide/sidecar" />
@@ -99,6 +99,7 @@
         <li><span class="s-num">25</span><a href="./outcome-delivery" class="s-ttl">Outcome delivery</a></li>
         <li><span class="s-num">26</span><a href="./compaction" class="s-ttl">Compaction &amp; husking</a></li>
         <li><span class="s-num">27</span><a href="./dashboard" class="s-ttl">The dashboard</a></li>
+        <li><span class="s-num">28</span><a href="./running-the-lens" class="s-ttl">Running the lens</a></li>
       </ol>
     </aside>
 
@@ -113,6 +114,11 @@
           The lens sees every call that goes through it. Real systems have work that <em>doesn't</em> go through it: a job on a queue, a background worker, a webhook fanning out to three services. This chapter is about carrying the two things the lens needs (run mode, correlation id) across those boundaries via OpenTelemetry, and, when the call path gets hot enough that synchronous delivery starts to matter, how to export evaluation events as OTLP spans with counted-loss delivery-completeness accounting.
         </p>
 
+        <div class="guide-callout">
+          <span class="callout-label">The trace route is off by default</span>
+          The lens takes traces at <code>POST /v1/traces</code> only when it runs with <code>APERTURE_OTLP_INGEST=true</code>. Until then that route answers <code>404</code>, and so do the two server-side completeness reads below. You need it only if your agent sends its records as traces, or sends a second copy to show whether any were lost. Carrying the run mode and correlation id across a queue does not need it. See <a href="./running-the-lens">Running the lens</a> for how to change a setting.
+        </div>
+
         <h2 id="what-it-is">What it is</h2>
 
         <p>
@@ -120,7 +126,7 @@
         </p>
 
         <ul>
-          <li><strong>Baggage</strong> carries key-value context alongside a trace. Holonograph reads and writes two Baggage keys (<code>holonograph.runmode</code>, <code>holonograph.correlation-id</code>) so the run mode and correlation id survive async boundaries automatically.</li>
+          <li><strong>Baggage</strong> carries key-value context alongside a trace. By convention, two Baggage keys (<code>holonograph.runmode</code>, <code>holonograph.correlation-id</code>) take the run mode and correlation id across async boundaries. Your code sets and reads them, as the samples below show. Neither the client nor the lens touches Baggage.</li>
           <li><strong>Auto-instrumentation</strong> covers your framework's normal request/response cycle, so HTTP calls, queue publishes, and pub-sub messages carry the OTel context without you writing propagation code by hand.</li>
         </ul>
 
@@ -131,7 +137,7 @@
         <h2 id="why-it-matters">Why it matters</h2>
 
         <p>
-          The four-source attribution downstream only works if the events on both sides of an async hop can be tied back to the same call. If the queue drops your run mode, the worker's call defaults to whatever the worker's client was constructed with, often the wrong thing. Baggage keeps that from happening without a trace.
+          Attribution downstream only works if the events on both sides of an async hop can be tied back to the same call. If the queue drops your run mode, the worker's call defaults to whatever the worker's client was constructed with, often the wrong thing. Baggage keeps that from happening without a trace.
         </p>
 
         <div class="guide-callout">
@@ -187,10 +193,10 @@ async function handleJob(job) {
   const correlationId = baggage?.getEntry("holonograph.correlation-id")?.value;
 
   const client = new HolonographClient({
-    endpoint: "http://127.0.0.1:8080",
+    endpoint: "http://127.0.0.1:8787",
     runMode,
-    lensVersion: "billing-lens/v14",
-    substrate: { /* ... */ }
+    lensVersion,
+    substrate: { /* ..., with the provenance that fits this mode */ }
   });
 
   const handle = await client.messages.create({
@@ -202,7 +208,7 @@ async function handleJob(job) {
 }</code></pre>
 
         <p>
-          The call in the worker now shares a <code>correlationId</code> with the request that produced the job, and it inherits the originator's run mode, so a <code>test</code> request that enqueued a job doesn't turn into a <code>production</code> call on the worker.
+          The call in the worker now shares a <code>correlationId</code> with the request that produced the job, and it inherits the originator's run mode, so a <code>test</code> request that enqueued a job doesn't turn into a <code>production</code> call on the worker. Set <code>provenance</code> to match: it is separate from the mode, and it is what decides whether the record counts as production history.
         </p>
 
         <h3 id="message-attribute-fallback">Message-attribute fallback</h3>
@@ -232,11 +238,11 @@ async function handleJob(job) {
         <h2 id="bounded-emit-buffer-and-otlp-export">Bounded emit buffer and OTLP export</h2>
 
         <p>
-          Baggage carries the run mode and correlation id across async hops. Delivery of the evaluation event itself is a separate concern. The <code>@holonograph/client</code> 0.3.0 release adds a bounded emit buffer with three drain modes (direct HTTP, OpenTelemetry OTLP spans, or both) so operators can move evaluation events off the request path when synchronous <code>POST /lens/events</code> is too expensive to await.
+          Baggage carries the run mode and correlation id across async hops. Delivery of the evaluation event itself is a separate concern. <code>@holonograph/client</code> has a bounded emit buffer with three drain modes (direct HTTP, OpenTelemetry OTLP spans, or both) so operators can move evaluation events off the request path when synchronous <code>POST /lens/events</code> is too expensive to await.
         </p>
 
         <p>
-          The buffer is <strong>bounded</strong>, drops the oldest events when full, and <strong>counts every drop</strong>. Delivery completeness is a first-class read: coverage is a floor, not an assumption. See the SDK reference for the full <a href="./sdk-reference#delivery-modes"><code>emit</code> option shape</a>; this section is about the wire.
+          The buffer is <strong>bounded</strong>, refuses new events when full, and <strong>counts every drop</strong>. Delivery completeness is a first-class read: coverage is a floor, not an assumption. See the SDK reference for the full <a href="./sdk-reference#delivery-modes"><code>emit</code> option shape</a>; this section is about the wire.
         </p>
 
         <h3 id="the-four-delivery-modes">The four delivery modes</h3>
@@ -255,6 +261,16 @@ async function handleJob(job) {
 
         <p>
           <code>sync</code> is the default. The three buffered modes share the same ring buffer, the same accounting window, and the same drop semantics; only the drain differs.
+        </p>
+
+        <h3 id="sending-traces-to-the-lens">Sending traces to the lens</h3>
+
+        <p>
+          With <code>APERTURE_OTLP_INGEST=true</code>, point <code>emit.otlp.endpoint</code> at the lens, for example <code>http://127.0.0.1:8787/v1/traces</code>, and put the token in <code>emit.otlp.headers</code>. The agent's own token works here. The route takes OTLP as JSON, not protobuf, which is what the client sends. A span must carry a known run mode and provenance, and a real lens version. Otherwise that span is refused and the rest of the batch goes in.
+        </p>
+
+        <p>
+          You may also send the spans to a collector of your own. The server-side reads below then have nothing to compare, because they work from the spans the lens receives.
         </p>
 
         <h3 id="what-lands-on-the-otlp-wire">What lands on the OTLP wire</h3>
@@ -288,15 +304,18 @@ async function handleJob(job) {
               <tr><td><code>holonograph.surface.cohort_tags</code></td><td>Cohort tags attached at <code>reportOutcome</code>.</td></tr>
               <tr><td><code>holonograph.lens.version</code></td><td>Which lens version graded this event.</td></tr>
               <tr><td><code>holonograph.light_source.id</code></td><td>Canonical light-source identifier.</td></tr>
+              <tr><td><code>holonograph.light.served_model</code>, <code>holonograph.light.key_id</code></td><td>The model the vendor says it served, and which vendor key made the call.</td></tr>
               <tr><td><code>holonograph.run_mode</code></td><td>Which run mode the call was made under.</td></tr>
               <tr><td><code>holonograph.provenance</code></td><td>Origin category of the run.</td></tr>
               <tr><td><code>holonograph.light.latency_ms</code></td><td>Model call latency.</td></tr>
-              <tr><td><code>holonograph.light.tokens.input</code>, <code>holonograph.light.tokens.output</code></td><td>Token counts from the model call.</td></tr>
+              <tr><td><code>holonograph.light.tokens.input</code>, <code>holonograph.light.tokens.output</code></td><td>Token counts from the model call. <code>tokens.cache_read</code>, <code>tokens.cache_write</code> and <code>tokens.reasoning</code> appear when the vendor reports them.</td></tr>
+              <tr><td><code>holonograph.light.stop_reason</code>, <code>holonograph.light.provider_request_id</code></td><td>Why the model stopped, and the vendor's own id for the request.</td></tr>
               <tr><td><code>holonograph.light.ok</code></td><td>Whether the model call itself succeeded.</td></tr>
-              <tr><td><code>holonograph.raw_response.location</code></td><td>Where the bulk payload lives: <code>store</code> or <code>http-channel</code>. Under <code>dual</code>, spans are the index; the body lives in the HTTP channel.</td></tr>
+              <tr><td><code>holonograph.raw_response.location</code></td><td>Where the response body is. <code>http-channel</code> under <code>dual</code>: the span is the index, and the body goes over HTTP. Under <code>otlp</code> alone the response body is not sent or stored anywhere, so use <code>dual</code> if you want to read responses later.</td></tr>
               <tr><td><code>holonograph.emission.stream</code></td><td>Stream identifier for this client instance.</td></tr>
               <tr><td><code>holonograph.emission.seq</code></td><td>Monotonic ordinal within the stream. Gaps signal drops; consumers detect all loss (including crash loss) from the ordinal alone.</td></tr>
-              <tr><td><code>holonograph.emission.final</code></td><td><code>true</code> on graceful <code>shutdown()</code>. Distinguishes clean stop from connection death.</td></tr>
+              <tr><td><code>holonograph.emission.final</code></td><td>On session sentinels only. <code>true</code> on the one sent by a graceful <code>shutdown()</code>. Distinguishes clean stop from connection death.</td></tr>
+              <tr><td><code>holonograph.shape.dimensions_dropped</code>, <code>holonograph.shape.substrate_columns_dropped</code></td><td>How many were left off a span that was too large. Absent when none were.</td></tr>
               <tr><td><code>holonograph.substrate.*</code></td><td>Substrate columns, namespaced under this prefix.</td></tr>
             </tbody>
           </table>
@@ -320,7 +339,7 @@ async function handleJob(job) {
         <h3 id="session-sentinels-gap-detection">Session sentinels: gap detection</h3>
 
         <p>
-          Every <code>emit.sentinelIntervalMs</code> (default 30s), the client emits a <code>holonograph.session.sentinel</code> span on span-carrying channels. Sentinels carry <code>emission.stream</code> and <code>emission.seq</code> just like evaluation spans. Their purpose is <em>gap detection</em>: a consumer that sees an ordinal jump knows an event was dropped, even if the client crashed before it could tell anyone. The <code>emission.final</code> attribute goes <code>true</code> on the last event emitted by a graceful <code>shutdown()</code>, so a consumer can distinguish "the client stopped cleanly" from "the connection went dead."
+          Every <code>emit.sentinelIntervalMs</code> (default 30s), the client emits a <code>holonograph.session.sentinel</code> span on span-carrying channels. Sentinels carry <code>emission.stream</code> and <code>emission.seq</code> just like evaluation spans. Their purpose is <em>gap detection</em>: a consumer that sees an ordinal jump knows an event was dropped, even if the client crashed before it could tell anyone. A graceful <code>shutdown()</code> sends one last sentinel with <code>emission.final</code> set to <code>true</code>, so a consumer can distinguish "the client stopped cleanly" from "the connection went dead."
         </p>
 
         <h3 id="delivery-completeness-the-read">Delivery completeness: the read</h3>
@@ -334,24 +353,24 @@ async function handleJob(job) {
           <li><strong>Push</strong>: <code>emit.onWindow(window)</code> fires once per completed window.</li>
         </ul>
 
-        <p>The window carries offered / dropped / delivered / failed counters, a per-channel breakdown (so <code>http</code> loss and <code>otlp</code> loss are distinguishable), a <code>completenessLowerBound</code> ratio, and a <code>biasFlag</code> that goes <code>true</code> whenever drops occurred. Downstream analyses read <code>biasFlag</code> and treat the affected interval as potentially non-random. See <a href="./sdk-reference#delivery-modes">SDK reference § Delivery modes</a> for the full <code>CompletenessWindow</code> shape.</p>
+        <p>The window carries offered / dropped / delivered / failed counters, a per-channel breakdown (so <code>http</code> loss and <code>otlp</code> loss are distinguishable), a <code>completenessLowerBound</code> from 0 to 1, and a <code>biasFlag</code> that goes <code>true</code> whenever drops occurred. Downstream analyses read <code>biasFlag</code> and treat the affected interval as potentially non-random. See <a href="./sdk-reference#delivery-modes">SDK reference § Delivery modes</a> for the full <code>CompletenessWindow</code> shape.</p>
 
         <h3 id="the-server-side-read">The server-side read</h3>
 
         <p>
-          The window above is the emitter's own account of what it sent. The lens reads the same quantity from the other end, over what actually arrived, which is the account that does not depend on a healthy emitter to be true.
+          The window above is the emitter's own account of what it sent. The lens reads the same quantity from the other end, over what actually arrived, which is the account that does not depend on a healthy emitter to be true. Both reads need <code>APERTURE_OTLP_INGEST=true</code>, and answer <code>404</code> without it.
         </p>
 
         <pre><code>GET /lens/delivery-completeness</code></pre>
 
         <p>
-          Per stream: the persisted coverage observations folded together and scored by a gap-and-sentinel oracle, plus the fleet summary over all of them. The session sentinels above are what make a gap visible; a stream that has gone quiet past the stale threshold reports an honest dark-region floor rather than a clean score, since a dead emitter and a silent one look identical from here.
+          For each stream, how much of what it sent arrived, with a summary over all streams. The session sentinels above are what make a gap visible. A stream that has been silent for 90 seconds is reported as stale, with a lower bound in place of a clean score, since a dead emitter and a quiet one look identical from here.
         </p>
 
         <pre><code>GET /lens/reconciliation?since=2026-11-01T00:00:00Z&amp;emissionStreamId=orders-worker-7</code></pre>
 
         <p>
-          Per-emitter completeness for stateless emitters, as <code>persisted / (persisted + dark)</code> over the window. Raw facts rather than a baked view, so a poller, the dashboard or your own tool assembles what it needs. <code>emissionStreamId</code> scopes it to one emitter.
+          For emitters that send no sentinels, such as serverless ones: how many records arrived whole, and how many are known only from their span. Read <code>observedCompleteness</code>; 1 means nothing known is missing. <code>completeness</code> is always <code>null</code> here, because an event lost on both channels leaves no trace to count. <code>emissionStreamId</code> scopes it to one emitter.
         </p>
 
         <div class="guide-callout">
@@ -368,7 +387,7 @@ async function handleJob(job) {
         <h3 id="graceful-shutdown">Graceful shutdown</h3>
 
         <p>
-          Under buffered modes, call <code>client.shutdown()</code> before the process exits. It flushes any remaining buffered events, stops the drain, and marks the last-emitted span as <code>emission.final = true</code> so downstream consumers know the stream ended cleanly. No-op under <code>sync</code>.
+          Under buffered modes, call <code>client.shutdown()</code> before the process exits. It flushes any remaining buffered events, stops the drain, and, on span-carrying channels, sends a final sentinel so downstream consumers know the stream ended cleanly. No-op under <code>sync</code>.
         </p>
 
         <pre><code>process.on("SIGTERM", async () =&gt; {
@@ -405,15 +424,19 @@ async function handleJob(job) {
           <table class="guide-table">
             <thead><tr><th>Method &amp; path</th><th>Purpose</th></tr></thead>
             <tbody>
-              <tr><td><code>POST /v1/traces</code></td><td>The OTLP ingest. Rejected spans come back in <code>partialSuccess</code> with the count and the reason rather than failing the batch.</td></tr>
-              <tr><td><code>GET /lens/delivery-completeness</code></td><td>Per-stream completeness with the fleet summary. Scored by the gap-and-sentinel oracle, with a dark-region floor for a stream past the stale threshold.</td></tr>
+              <tr><td><code>POST /v1/traces</code></td><td>The OTLP ingest, JSON only. Rejected spans come back in <code>partialSuccess</code> with the count and the reason rather than failing the batch.</td></tr>
+              <tr><td><code>GET /lens/delivery-completeness</code></td><td>Completeness for each stream, with a summary over all of them.</td></tr>
               <tr><td><code>GET /lens/reconciliation</code></td><td>Per-emitter completeness over a window, as raw facts. Takes <code>since</code>, <code>until</code>, <code>emissionStreamId</code>. Orphan candidates are re-reconciled before they count as dark.</td></tr>
             </tbody>
           </table>
         </div>
 
         <p>
-          These two read whether an event reached the store. Whether the agent's <em>outcome</em> reached the user is a different question, measured separately in <a href="./outcome-delivery">Outcome delivery</a>.
+          All three answer <code>404</code> unless <code>APERTURE_OTLP_INGEST=true</code>.
+        </p>
+
+        <p>
+          The two reads say whether an event reached the store. Whether the agent's <em>outcome</em> reached the user is a different question, measured separately in <a href="./outcome-delivery">Outcome delivery</a>.
         </p>
 
         <nav class="guide-nav" aria-label="Chapter navigation">
@@ -434,7 +457,7 @@ async function handleJob(job) {
   <footer class="guide-footer">
     <span>© 2026 Precision Innovations LLC</span>
     <span>Chapter 09 · Sidecar / OTel integration</span>
-    <span>Patent pending · v0.26.0 · client 0.3.0</span>
+    <span>Patent pending · v0.52.2 · client 0.29.1</span>
   </footer>
 <script src="./_assets/guide-search.js"></script>
 <script src="../guidenav.js"></script>

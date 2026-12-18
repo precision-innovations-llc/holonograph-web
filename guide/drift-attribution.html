@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1" />
 <meta name="theme-color" content="#f6f5f9" />
 <title>Drift attribution · The Guide · Holonograph</title>
-<meta name="description" content="When a score changes over time, drift attribution names which of four sources the change came from (substrate, light source, lens, or noise) and what to do about each." />
+<meta name="description" content="When a score changes over time, drift attribution names where the change came from (substrate, light source, lens or judge), says when nothing recorded explains it, and what to do about each." />
 <meta name="discloses" content="capability-only" />
 <meta name="status" content="live" />
 <meta name="sign-off-required" content="true" />
@@ -15,7 +15,7 @@
 <meta property="og:site_name" content="Holonograph" />
 <meta property="og:locale" content="en_US" />
 <meta property="og:title" content="Drift attribution · Holonograph Guide" />
-<meta property="og:description" content="When a score changes over time, drift attribution names which of four sources the change came from (substrate, light source, lens, or noise) and what to do about each." />
+<meta property="og:description" content="When a score changes over time, drift attribution names where the change came from (substrate, light source, lens or judge), says when nothing recorded explains it, and what to do about each." />
 <meta property="og:url" content="https://holonograph.ai/guide/drift-attribution" />
 <meta property="og:image" content="https://holonograph.ai/og/guide.jpg" />
 <meta property="og:image:width" content="1200" />
@@ -27,7 +27,7 @@
 <meta name="twitter:card" content="summary_large_image" />
 <meta name="twitter:site" content="@holonograph" />
 <meta name="twitter:title" content="Drift attribution · Holonograph Guide" />
-<meta name="twitter:description" content="When a score changes over time, drift attribution names which of four sources the change came from (substrate, light source, lens, or noise) and what to do about each." />
+<meta name="twitter:description" content="When a score changes over time, drift attribution names where the change came from (substrate, light source, lens or judge), says when nothing recorded explains it, and what to do about each." />
 <link rel="icon" href="/favicon.ico" sizes="32x32" />
 <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
 <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
@@ -98,6 +98,7 @@
         <li><span class="s-num">25</span><a href="./outcome-delivery" class="s-ttl">Outcome delivery</a></li>
         <li><span class="s-num">26</span><a href="./compaction" class="s-ttl">Compaction &amp; husking</a></li>
         <li><span class="s-num">27</span><a href="./dashboard" class="s-ttl">The dashboard</a></li>
+        <li><span class="s-num">28</span><a href="./running-the-lens" class="s-ttl">Running the lens</a></li>
       </ol>
     </aside>
 
@@ -115,21 +116,23 @@
         <h2 id="what-it-is">What it is</h2>
 
         <p>
-          A per-surface analysis over a window that returns a <strong>timeline of change points</strong>. Each change point carries three things: the timestamp of the shift, one of four <strong>source labels</strong>, and the window over which the analysis is confident about that label.
+          A per-surface analysis over a window that returns a <strong>timeline of change points</strong>. Each change point carries the time of the shift, the pass rate before and after, and a list of <strong>candidates</strong>: the recorded columns that changed at the same moment, each with a <strong>source label</strong>. One change point can have several candidates, with different sources.
         </p>
 
-        <p>The four source labels are the same four sources of drift the four-layer snapshot separates at capture time:</p>
+        <p>The source labels follow the layers the snapshot separates at capture time:</p>
 
         <ul>
           <li><strong>substrate</strong>: your own deployment</li>
-          <li><strong>light source</strong>: the vendor moved under you</li>
+          <li><strong>light source</strong>: the model or vendor you call changed</li>
           <li><strong>lens</strong>: your evaluation configuration changed</li>
-          <li><strong>noise</strong>: the model's irreducible non-determinism</li>
+          <li><strong>judge</strong>: the judge that scored it changed: its model, rubric or scope</li>
         </ul>
 
+        <p>When the pass rate shifted and no recorded column changed with it, the change point has no candidates and says <code>attributedToNoise: true</code>.</p>
+
         <div class="guide-callout">
-          <span class="callout-label">How to read the four labels</span>
-          Attribute the <em>change</em>, not the <em>component</em>. The same component can move for different reasons, and each reason is a different source. When your judge model changes, the source is not "the judge": it is decided by who controlled the change and whether it was visible to you. A vendor silently rerouting the model behind a fixed alias is <strong>light source</strong> drift. You deliberately swapping the judge model, or revising its rubric, is <strong>lens</strong> drift. Same component, same moved number, read apart by control and visibility. Always attribute a change to the source that produced it, never to the part of the system it happened to touch.
+          <span class="callout-label">How to read the labels</span>
+          Attribute the <em>change</em>, not the <em>component</em>. The same component can move for different reasons, and each reason is a different source. A vendor quietly serving a different model behind a fixed name is light-source drift, even though nothing in your deployment moved. Swapping your judge's model, or revising its rubric, is <strong>judge</strong> drift: the score moved because the measuring changed, and your agent did not. Always attribute a change to the source that produced it, never to the part of the system it happened to touch.
         </div>
 
         <h2 id="why-it-matters">Why it matters</h2>
@@ -152,7 +155,7 @@ Content-Type: application/json
   "since": "2026-06-01T00:00:00Z",
   "until": "2026-07-05T00:00:00Z",
   "bucket": "day",
-  "changePointDeltaThreshold": 0.15
+  "changePointDeltaThreshold": 0.1
 }</code></pre>
 
         <p>The response is the timeline plus a couple of companion arrays:</p>
@@ -162,19 +165,38 @@ Content-Type: application/json
   "eventCount": 12483,
   "changePoints": [
     {
-      "timestamp": "2026-06-14T09:20:00Z",
-      "source": "light source",
-      "window": { "from": "2026-06-12T00:00:00Z", "to": "2026-06-15T00:00:00Z" }
+      "changePoint": {
+        "at": "2026-06-14",
+        "passRateBefore": 0.94,
+        "passRateAfter": 0.78,
+        "deltaPp": -0.16,
+        "significant": true
+        /* plus nBefore, nAfter, pValue, adjustedPValue */
+      },
+      "candidates": [
+        {
+          "source": "light-source",
+          "columnId": "light_source_identifier",
+          "oldValue": "anthropic/claude-sonnet/4-6",
+          "newValue": "anthropic/claude-sonnet/5",
+          "confidence": "medium",
+          "presentationMode": "hybrid"
+        }
+      ],
+      "presentationMode": "hybrid",
+      "attributedToNoise": false
     }
   ],
-  "bracketedWindows": [ /* companion windows the analysis wants you to know about before acting */ ]
+  "bracketedWindows": [ /* periods when the lens could not be reached */ ],
+  "changePointTesting": { /* the test settings used */ },
+  "buckets": [ /* { at, n, passed } for each bucket */ ]
 }</code></pre>
 
-        <p><code>bucket</code> controls the temporal resolution of the timeline. <code>changePointDeltaThreshold</code> is a sensitivity knob: <em>higher = fewer points</em>. Both are optional; the defaults are usually what you want.</p>
+        <p><code>bucket</code> controls the temporal resolution of the timeline. <code>changePointDeltaThreshold</code> is a sensitivity knob: <em>higher = fewer points</em>. Both are optional; the defaults are usually what you want. Only production records are read.</p>
 
         <h2 id="reading-the-output">Reading the output</h2>
 
-        <p>Every change point comes with one of the four source labels. Do this with each:</p>
+        <p>Every candidate comes with a source label. Do this with each:</p>
 
         <div class="guide-table-wrap">
           <table class="guide-table">
@@ -186,9 +208,9 @@ Content-Type: application/json
                 <td>Check your own deployment: recent prompt edits, tool-schema revisions, feature flags, retrieval-index updates. Your <a href="./substrate-columns">substrate columns</a> are where you look first.</td>
               </tr>
               <tr>
-                <td><code>light source</code></td>
-                <td>The vendor moved under you: a model was silently re-routed, updated, or its behavior shifted.</td>
-                <td>Check <code>light_source_identifier</code> across the window. If it's stable and the behavior still moved, the vendor changed the model behind an unchanged name.</td>
+                <td><code>light-source</code></td>
+                <td>The model or vendor your calls asked for changed.</td>
+                <td>Check <code>oldValue</code> and <code>newValue</code> against your routing changes. A model the vendor swapped behind an unchanged name is read differently: see <a href="#reading-it">Reading it</a> below.</td>
               </tr>
               <tr>
                 <td><code>lens</code></td>
@@ -196,21 +218,30 @@ Content-Type: application/json
                 <td>Check the lens version history. A new lens version around the change point means you're seeing the apparatus move, not the system.</td>
               </tr>
               <tr>
-                <td><code>noise</code></td>
-                <td>The model's irreducible non-determinism dominates this window.</td>
-                <td>Gather more data before acting. A noise-labeled change point is a signal to widen the window, not a signal to ship a fix.</td>
+                <td><code>judge</code></td>
+                <td>The judge changed: its model, rubric, scope or key.</td>
+                <td>Score a few of the same answers with both judges before you act on the agent.</td>
+              </tr>
+              <tr>
+                <td>No candidates, <code>attributedToNoise: true</code></td>
+                <td>The shift passed the significance test, and nothing the lens records changed with it.</td>
+                <td>Look for a change you do not record: a prompt, a tool, a data source, the mix of requests. Add it as a <a href="./substrate-columns">substrate column</a> so the next one has a name.</td>
               </tr>
             </tbody>
           </table>
         </div>
 
         <p>
-          The <code>bracketedWindows</code> array holds companion windows the analysis wants you to see before acting on a source label: periods where the timeline is less confident than usual. Read those first when a change point lands adjacent to one.
+          The <code>bracketedWindows</code> array lists periods when the lens could not be reached, so records may be missing. Changes across one of them are not tested. Read it first when a change point lands next to one. <code>null</code> means the outage markers could not be read, so treat the timeline as unchecked for outages.
+        </p>
+
+        <p>
+          An empty <code>changePoints</code> list does not always mean the surface was stable. When <code>changePointTesting</code> is <code>null</code>, there were too few records to test anything. Widen the window or use a larger bucket.
         </p>
 
         <h3 id="working-through-a-report">Working through a report</h3>
 
-        <p>The usual cadence: run the analysis over a window that ends at "yesterday," then walk the change points in order. Each label sends you to a different place (your deploy log, the vendor's changelog, your lens history), and the labeled window tells you where to look. Once every point has an action (or a decision not to act), the report is done.</p>
+        <p>The usual cadence: run the analysis over a window that ends at "yesterday," then walk the change points in order. Each label sends you to a different place (your deploy log, the vendor's changelog, your lens history), and the changed column tells you what to look for. Once every point has an action (or a decision not to act), the report is done.</p>
 
 
         <h2 id="model-identity-requested-and-served">Model identity: requested and served</h2>
@@ -236,9 +267,9 @@ Content-Type: application/json
         </div>
 
         <p>
-          Both sit in a reserved namespace. The apparatus owns them, and a consumer may not declare a
-          substrate column under that prefix. A declaration that collides is rejected at boot rather than
-          silently shadowed.
+          Both names are reserved, and so are close spellings of them. So is every column that starts with
+          <code>lens.</code> or <code>judge.</code>. The lens owns these, and a contract that declares one is
+          rejected when you register it, rather than silently shadowed.
         </p>
 
         <h3 id="why-both-sides-are-recorded">Why both sides are recorded</h3>
@@ -252,9 +283,9 @@ Content-Type: application/json
 
         <p>
           Served model is a first-class axis, so the transition is a recorded fact. The served-model ledger
-          reports those transitions over a window. Two properties of that ledger matter when you read it:
-          the changepoint penalty scales with the number of models in the window, and a stray served model
-          raises an explicit excursion rather than widening the band until the stray fits inside it.
+          reports those transitions over a window. It allows for how many models were seen, so a busy window does
+          not produce false transitions, and a single stray model is reported as a stray instead of being
+          folded into the normal picture.
         </p>
 
         <h3 id="capturing-the-axis">Capturing the axis</h3>
@@ -263,25 +294,41 @@ Content-Type: application/json
           <li>Nothing to configure on the happy path. The client carries <code>light.servedModel</code> to the wire.</li>
           <li>In HTTP mode the attested <code>servedModel</code> and <code>keyId</code> ride on the primary <code>record.light</code>.</li>
           <li>If an older client did not send the axis, the server recovers it at ingest, so capture does not depend on client version.</li>
-          <li>For history captured before the axis existed, an operator-run backfill resolver and its CLI fill it in.</li>
+          <li>Records with no served model stay blank. That covers history from before the column existed and vendors that do not report one. A blank means not known, and never "unchanged".</li>
         </ul>
 
         <h3 id="reading-it">Reading it</h3>
 
         <p>
-          A surface whose requested identifier held steady while the served model moved is a light-source
-          change, not a substrate change. Drift attribution reads both axes, so that case resolves to the
-          light source instead of competing with your own releases for the explanation.
+          A surface whose requested identifier held steady while the served model moved is a change on the
+          vendor's side. Use <code>GET /lens/served-model-transitions</code> to find those: it is the reliable
+          read for them.
+        </p>
+
+        <p>
+          In release 0.52.2, <code>/lens/attribute</code> finds the same change but labels it
+          <code>substrate</code>. Go by the column name: a candidate whose <code>columnId</code> is
+          <code>light_source_served_model</code> is the vendor's change, whatever its label says. The same
+          goes for a column you declared with <code>control: "vendor"</code>.
         </p>
 
         <h3 id="the-judge-has-the-same-two-sides">The judge has the same two sides</h3>
 
         <p>
-          The judge lens carries its own requested provider and credential identity, authored by the
-          apparatus and treated as a judge drift source. A single <code>lensVersion</code> under-specifies a
+          A judge has its own requested provider and key, and a change in them is labelled <code>judge</code>. A single <code>lensVersion</code> under-specifies a
           judge: two judges scoring the same response under the same software but a different rubric, a
-          different served model, or a different input-context scope are different lenses. The judge-lens
-          facets are stamped on every scored event under the reserved <code>judge.</code> namespace.
+          different served model, or a different input-context scope are different lenses. These facts
+          are stored on the scored event under the reserved <code>judge.</code> names.
+        </p>
+
+        <p>
+          They are there only if you send them: <code>judgeIdentity</code> on the outcome, or
+          <code>judge</code> on each dimension when several judges scored one event. Without them a change of
+          judge cannot be told from a change in your agent. This analysis reads only
+          <code>judgeIdentity</code>: a change recorded only in a dimension's <code>judge</code> is not listed
+          as a candidate here. When the judge call itself goes through the lens and can be matched to the answer it
+          scored, the lens reads the judge's model, provider and key from that call instead of taking your word
+          for them. See <a href="./judge-modes">Judge modes and reflection</a>.
         </p>
 
         <h2 id="reference">Reference</h2>
@@ -293,7 +340,7 @@ Content-Type: application/json
             <thead><tr><th>Method &amp; path</th><th>Purpose</th></tr></thead>
             <tbody>
               <tr><td><code>POST /lens/attribute</code></td><td>Run drift attribution over a window.</td></tr>
-              <tr><td><code>GET /lens/served-model-transitions</code></td><td>The served-model ledger: per alias, "served A over this interval, served B after it", derived from the stamped served-model column. A transition under a fixed requested alias is a vendor-reported reroute, which is the one observational light-source signal and what a stale-floor check consults. Sparse for events whose column is not yet populated.</td></tr>
+              <tr><td><code>GET /lens/served-model-transitions</code></td><td>The served-model ledger: per alias, "served A over this interval, served B after it", derived from the stamped served-model column. A transition under a fixed requested alias is a vendor-reported reroute, which is the one observational light-source signal and what a stale-floor check consults. Records with no served model are not counted. Query fields: <code>since</code>, <code>until</code>, <code>lightSourceIdentifier</code>.</td></tr>
             </tbody>
           </table>
         </div>
@@ -306,9 +353,11 @@ Content-Type: application/json
             <tbody>
               <tr><td><code>surfaceId</code></td><td>string (req)</td><td>The surface to analyze.</td></tr>
               <tr><td><code>since</code></td><td>ISO 8601 (opt)</td><td>Inclusive lower bound on events considered.</td></tr>
-              <tr><td><code>until</code></td><td>ISO 8601 (opt)</td><td>Exclusive upper bound.</td></tr>
-              <tr><td><code>bucket</code></td><td>enum (opt)</td><td><code>day</code>, <code>hour</code>, <code>minute</code>. Temporal resolution of the timeline.</td></tr>
-              <tr><td><code>changePointDeltaThreshold</code></td><td>number 0–1 (opt)</td><td>Sensitivity. Higher = fewer change points.</td></tr>
+              <tr><td><code>until</code></td><td>ISO 8601 (opt)</td><td>Inclusive upper bound.</td></tr>
+              <tr><td><code>bucket</code></td><td>enum (opt)</td><td><code>day</code> (default), <code>hour</code>, <code>minute</code>. Temporal resolution of the timeline.</td></tr>
+              <tr><td><code>changePointDeltaThreshold</code></td><td>number 0–1 (opt)</td><td>The smallest shift in pass rate to report. Higher = fewer change points. Default 0.05.</td></tr>
+              <tr><td><code>changePointMinBucketN</code></td><td>number (opt)</td><td>The fewest records a bucket needs before it is tested. Default 20.</td></tr>
+              <tr><td><code>changePointAlpha</code></td><td>number (opt)</td><td>The significance level. Default 0.05.</td></tr>
             </tbody>
           </table>
         </div>
@@ -321,8 +370,11 @@ Content-Type: application/json
             <tbody>
               <tr><td><code>surfaceId</code></td><td>string</td><td>Echo of the surface.</td></tr>
               <tr><td><code>eventCount</code></td><td>number</td><td>How many events were considered.</td></tr>
-              <tr><td><code>changePoints[]</code></td><td>array</td><td>Timeline of change points; each has <code>timestamp</code>, <code>source</code> label, and <code>window</code>.</td></tr>
-              <tr><td><code>bracketedWindows[]</code></td><td>array</td><td>Companion windows worth reading before acting on nearby change points.</td></tr>
+              <tr><td><code>changePoints[]</code></td><td>array</td><td>Timeline of change points; each has <code>changePoint</code>, <code>candidates[]</code>, <code>presentationMode</code> and <code>attributedToNoise</code>.</td></tr>
+              <tr><td><code>candidates[]</code></td><td>array</td><td>The columns that changed: <code>source</code> (<code>substrate</code>, <code>light-source</code>, <code>lens</code> or <code>judge</code>), <code>columnId</code>, <code>oldValue</code>, <code>newValue</code>, <code>confidence</code>, <code>presentationMode</code>.</td></tr>
+              <tr><td><code>bracketedWindows[]</code></td><td>array</td><td>Periods when the lens could not be reached. <code>null</code> when that could not be established.</td></tr>
+              <tr><td><code>changePointTesting</code></td><td>object or null</td><td>The test settings used. <code>null</code> when nothing could be tested.</td></tr>
+              <tr><td><code>buckets[]</code></td><td>array</td><td>The series that was tested: <code>at</code>, <code>n</code>, <code>passed</code>.</td></tr>
             </tbody>
           </table>
         </div>

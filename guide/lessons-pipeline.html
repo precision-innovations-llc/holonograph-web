@@ -97,6 +97,7 @@
         <li><span class="s-num">25</span><a href="./outcome-delivery" class="s-ttl">Outcome delivery</a></li>
         <li><span class="s-num">26</span><a href="./compaction" class="s-ttl">Compaction &amp; husking</a></li>
         <li><span class="s-num">27</span><a href="./dashboard" class="s-ttl">The dashboard</a></li>
+        <li><span class="s-num">28</span><a href="./running-the-lens" class="s-ttl">Running the lens</a></li>
       </ol>
     </aside>
 
@@ -119,9 +120,13 @@
           <li><strong>Override</strong>: a human corrects the system's output. Recorded as first-class ground truth: <em>what the system produced</em> next to <em>what good looks like</em>.</li>
           <li><strong>Cluster</strong>: similar overrides group together, so one fix can address a pattern instead of a single instance.</li>
           <li><strong>Draft</strong>: the drafter proposes a concrete corrective artifact for a cluster. Four kinds: <code>skill</code>, <code>lesson</code>, <code>fixture</code>, <code>code-change-recommendation</code>.</li>
-          <li><strong>Approve or reject</strong>: a named approver reads the draft, edits or rejects. This is the gate.</li>
+          <li><strong>Approve or reject</strong>: a named approver reads the draft and approves or rejects it. This is the gate. A draft cannot be edited here: reject it and draft again.</li>
           <li><strong>Publish</strong>: an approved draft becomes substrate. Versioned, captured, and attributable in future readings like any other change.</li>
         </ol>
+
+        <p>
+          Recording overrides and approving work on every lens. Drafting skills, lessons and fixtures is off by default and answers <code>501</code> until you turn it on: set <code>APERTURE_ENABLE_LESSONS=true</code> (see <a href="./running-the-lens">Running the lens</a>) and declare the <code>skillDrafting</code>, <code>lessonDrafting</code> and <code>fixtureGeneration</code> slots in the contract's <code>systemSurfaces</code>. Drafting makes model calls with your vendor key.
+        </p>
 
         <h2 id="why-it-matters">Why it matters</h2>
 
@@ -148,13 +153,13 @@ Content-Type: application/json
   "agentId": "billing-triage",
   "surfaceId": "classify-intent",
   "correlationId": "corr_01H...",
-  "originalOutput": { /* what the system produced */ },
-  "correctedOutput": { /* what the human sent instead */ },
+  "originalOutput": "Your refund has been processed.",
+  "correctedOutput": "I checked your account and no refund has been issued yet.",
   "rationale": "Refund lookup wasn't invoked; agent guessed.",
   "tags": ["fix_tier=tool-input-schema"]
 }</code></pre>
 
-        <p>Response: an <code>eventId</code>. The override is now in the substrate, tagged and correlated with the original call.</p>
+        <p>Response: an <code>eventId</code>. The override is now stored for review, tagged and correlated with the original call. Overrides are kept apart from the event record, so <code>GET /lens/events</code> does not list them. Both outputs are strings: send a structured output as JSON text.</p>
 
         <h3 id="2-cluster-overrides-over-a-window">2. Cluster overrides over a window</h3>
 
@@ -172,7 +177,7 @@ Content-Type: application/json
   "until": "2026-07-05T00:00:00Z"
 }</code></pre>
 
-        <p>Response: <code>clusters[]</code> plus a total <code>eventCount</code>. Each cluster carries its member override ids and a summary shape the drafter can consume.</p>
+        <p>Response: <code>clusters[]</code> plus a total <code>eventCount</code>. Each cluster carries <code>clusterId</code>, its member <code>events</code>, their <code>commonTags</code>, the <code>surfaceIds</code> involved, and an <code>overrideCount</code>, <code>approvalCount</code> and <code>failureCount</code>. Pass the whole object to the drafter.</p>
 
         <h3 id="3-draft-a-corrective-artifact">3. Draft a corrective artifact</h3>
 
@@ -196,13 +201,12 @@ Content-Type: application/json
 
 {
   "kind": "fixture",
-  "cluster": { /* cluster payload from the previous step */ },
   "parentSurfaceId": "classify-intent",
   "seedEventId": "evt_01H..."
 }</code></pre>
 
         <p>
-          For <code>fixture</code> drafts, provide either a <code>seedEventId</code> (a real event to base the fixture on) or a <code>seedRawRequest</code> (a hand-authored request shape). Optionally supply a <code>parentFixtureId</code> if this fixture should stack on an existing one.
+          Skill, lesson and code-change drafts need the <code>cluster</code> from the previous step. A <code>fixture</code> is built from one request instead. Give exactly one of <code>seedEventId</code> (a real event) or <code>seedRawRequest</code> (a request you wrote). In run mode <code>production</code> only <code>seedEventId</code> is allowed, and <code>seedRawRequest</code> answers <code>403</code>. The seed event must be on <code>parentSurfaceId</code> and must have its request stored (<code>captureRawRequest: true</code> on the client). Optionally name a <code>parentFixtureId</code> if this fixture replaces an existing one.
         </p>
 
         <p>Response: a <code>draft</code> object, an optional <code>classification</code> label the drafter applied, and an <code>enqueued</code> flag reflecting whether the draft was queued for the gate.</p>
@@ -236,7 +240,7 @@ Content-Type: application/json
         <h3 id="5-publish">5. Publish</h3>
 
         <p>
-          Once approved, publish the draft to make it live. Provide any existing lessons the publisher should consider superseding; the publisher will merge/replace/link as appropriate.
+          Once approved, publish the draft to make it live. A lesson that updates an existing one had its target chosen when it was approved. If several targets were approved, <code>candidateExistingLessonIds</code> picks between them. It cannot add a target or change one: that needs a new review.
         </p>
 
         <pre><code>POST /lessons/publish
@@ -247,7 +251,21 @@ Content-Type: application/json
   "candidateExistingLessonIds": ["lesson_01G..."]
 }</code></pre>
 
-        <p>Response: a publish <code>report</code> naming the new artifact id, any superseded artifacts, and the substrate event the publish itself produced.</p>
+        <p>Response: a <code>report</code>. For a skill or lesson it holds <code>lessonId</code>, <code>version</code>, <code>publishedAt</code>, <code>generationId</code> and <code>mode</code>, which is <code>novel-pattern</code> for a new artifact or <code>existing-coverage-gap</code> for an update. An update also gives <code>previousVersion</code>.</p>
+
+        <div class="guide-table-wrap">
+          <table class="guide-table">
+            <thead><tr><th>Error</th><th>What to do</th></tr></thead>
+            <tbody>
+              <tr><td><code>409 invalid_gate_transition</code></td><td>The draft is not approved. Approve it first.</td></tr>
+              <tr><td><code>409 duplicate_publish</code></td><td>It is already published.</td></tr>
+              <tr><td><code>409 stale_update_target</code></td><td>The lesson it updates has changed since the review. Draft and review again.</td></tr>
+              <tr><td><code>404 missing_existing_lesson</code></td><td>The lesson it updates no longer exists.</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <p>Rubric drafts and proposed columns pass through the same gate but are not published here. Once they are approved, you apply them yourself, to the rubric file or the contract.</p>
 
         <h3 id="re-run-a-published-fixture">Re-run a published fixture</h3>
 
@@ -263,11 +281,11 @@ Content-Type: application/json
         <h2 id="reading-the-output">Reading the output</h2>
 
         <p>
-          Published artifacts become substrate. That means they show up as their own events, they get versioned, and, crucially, future drift readings can point at "this artifact was published on Tuesday" as a candidate explanation for a movement in the numbers.
+          Published artifacts become substrate. Each one gets a version and a <code>generationId</code> that identifies its exact content. Publishing does not add a record to the event stream. To let a later drift reading name the artifact as a possible cause, send its <code>generationId</code> on your calls as a <a href="./substrate-columns">substrate column</a>.
         </p>
 
         <p>
-          The pipeline is <em>recursive by construction</em>. The drafter's own model call passes through the lens, so the act of proposing a correction is itself observed. Getting better is a measured event.
+          The pipeline is <em>recursive by construction</em>. The drafter's own model call passes through the lens, on a <code>system:</code> surface with run mode <code>eval</code>, so the act of proposing a correction is itself observed and never counts in your agent's results. Getting better is a measured event.
         </p>
 
         <h2 id="reference">Reference</h2>
@@ -280,9 +298,9 @@ Content-Type: application/json
             <tbody>
               <tr><td><code>POST /hil/override</code></td><td>Record a human override on a captured event.</td></tr>
               <tr><td><code>POST /lessons/cluster</code></td><td>Cluster overrides in a window.</td></tr>
-              <tr><td><code>POST /lessons/capture-scan</code></td><td>Sweep judged failures on opt-in surfaces into the curation store so they cluster. Judged failures live in the event store and the clusterer reads the curation store; without this bridge a failure never clusters unless an override seeded it by hand. Opt in per surface with <code>captureJudgedFailures</code>. Idempotent per source event and dimension; the approver gate still gates the drafted lesson.</td></tr>
+              <tr><td><code>POST /lessons/capture-scan</code></td><td>Sweep judged failures on opt-in surfaces into the curation store so they cluster. Judged failures live in the event store and the clusterer reads the curation store; without this bridge a failure never clusters unless an override seeded it by hand. Opt in per surface with <code>captureJudgedFailures</code>. Takes optional <code>surfaceId</code>, <code>since</code>, <code>until</code>, <code>scoreThreshold</code> (capture only failures scored at or below it) and <code>dryRun</code> (report without writing). Safe to repeat; the approver gate still gates the drafted lesson.</td></tr>
               <tr><td><code>POST /lessons/draft</code></td><td>Ask the drafter to propose a corrective artifact for a cluster.</td></tr>
-              <tr><td><code>POST /hil/approve</code></td><td>Approve a draft at the gate.</td></tr>
+              <tr><td><code>POST /hil/approve</code></td><td>Approve a draft at the gate. With per-person tokens, an <code>approverId</code> that does not match the token answers <code>403</code>.</td></tr>
               <tr><td><code>POST /hil/reject</code></td><td>Reject a draft at the gate (comment required).</td></tr>
               <tr><td><code>POST /lessons/publish</code></td><td>Publish an approved draft as substrate.</td></tr>
               <tr><td><code>POST /fixtures/rerun</code></td><td>Re-run a published fixture against its parent surface.</td></tr>
@@ -300,10 +318,10 @@ Content-Type: application/json
               <tr><td><code>surfaceId</code></td><td>string (opt)</td><td>The surface, when known.</td></tr>
               <tr><td><code>correlationId</code></td><td>string (opt)</td><td>Ties the override to the original call.</td></tr>
               <tr><td><code>tags</code></td><td>string[] (opt)</td><td>Cohort tags like <code>fix_tier=…</code>, <code>severity=…</code>, and any other identifiers that will help clustering later.</td></tr>
-              <tr><td><code>originalOutput</code></td><td>object (req)</td><td>What the system produced.</td></tr>
-              <tr><td><code>correctedOutput</code></td><td>object (req)</td><td>What the human sent instead.</td></tr>
+              <tr><td><code>originalOutput</code></td><td>string (req)</td><td>What the system produced.</td></tr>
+              <tr><td><code>correctedOutput</code></td><td>string (req)</td><td>What the human sent instead.</td></tr>
               <tr><td><code>rationale</code></td><td>string (opt)</td><td>Human explanation of the correction.</td></tr>
-              <tr><td><code>activeArtifacts</code></td><td>array (opt)</td><td>Which lessons / fixtures were active at the time of the original call.</td></tr>
+              <tr><td><code>activeArtifacts</code></td><td>object (opt)</td><td>What was active at the time of the original call: <code>{ skills: string[], lessons: string[] }</code>, each optional.</td></tr>
             </tbody>
           </table>
         </div>
@@ -315,12 +333,12 @@ Content-Type: application/json
             <thead><tr><th>Field</th><th>Shape</th><th>Notes</th></tr></thead>
             <tbody>
               <tr><td><code>kind</code></td><td>enum (req)</td><td><code>skill</code>, <code>lesson</code>, <code>fixture</code>, or <code>code-change-recommendation</code>.</td></tr>
-              <tr><td><code>cluster</code></td><td>object (req)</td><td>Payload from <code>/lessons/cluster</code>.</td></tr>
+              <tr><td><code>cluster</code></td><td>object</td><td>One cluster from <code>/lessons/cluster</code>. Required for every kind except <code>fixture</code>.</td></tr>
               <tr><td><code>enqueue</code></td><td>boolean (opt)</td><td>Queue the draft for the gate immediately. Default true.</td></tr>
               <tr><td><code>parentSurfaceId</code></td><td>string</td><td>Required for <code>fixture</code> drafts.</td></tr>
-              <tr><td><code>seedEventId</code></td><td>string (opt)</td><td>For <code>fixture</code>: base the fixture on a real event.</td></tr>
-              <tr><td><code>seedRawRequest</code></td><td>object (opt)</td><td>For <code>fixture</code>: hand-authored request shape when there's no seed event.</td></tr>
-              <tr><td><code>parentFixtureId</code></td><td>string (opt)</td><td>For <code>fixture</code>: stack this fixture on an existing one.</td></tr>
+              <tr><td><code>seedEventId</code></td><td>string (opt)</td><td>For <code>fixture</code>: base the fixture on a real event with a stored request. Answers <code>400 invalid_seed_event</code> or <code>409 seed_event_not_seedable</code> when it cannot be used.</td></tr>
+              <tr><td><code>seedRawRequest</code></td><td>object (opt)</td><td>For <code>fixture</code>: a request you wrote, when there's no seed event. Refused in run mode <code>production</code>.</td></tr>
+              <tr><td><code>parentFixtureId</code></td><td>string (opt)</td><td>For <code>fixture</code>: the existing fixture this one replaces.</td></tr>
             </tbody>
           </table>
         </div>

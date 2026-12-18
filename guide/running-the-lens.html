@@ -1,0 +1,371 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<meta name="theme-color" content="#f6f5f9" />
+<title>Running the lens · The Guide · Holonograph</title>
+<meta name="description" content="Where records live, which token opens what, what a license covers, how to update, back up and erase, and the limits to plan for." />
+<meta name="discloses" content="capability-only" />
+<meta name="status" content="live" />
+<meta name="sign-off-required" content="false" />
+<link rel="canonical" href="https://holonograph.ai/guide/running-the-lens" />
+<meta property="og:type" content="article" />
+<meta property="og:site_name" content="Holonograph" />
+<meta property="og:locale" content="en_US" />
+<meta property="og:title" content="Running the lens · Holonograph Guide" />
+<meta property="og:description" content="Where records live, which token opens what, what a license covers, how to update, back up and erase, and the limits to plan for." />
+<meta property="og:url" content="https://holonograph.ai/guide/running-the-lens" />
+<meta property="og:image" content="https://holonograph.ai/og/guide.jpg" />
+<meta property="og:image:width" content="1200" />
+<meta property="og:image:height" content="630" />
+<meta property="og:image:type" content="image/jpeg" />
+<meta property="og:image:alt" content="Holonograph, Guide: Operating the Instrument" />
+<meta name="twitter:image" content="https://holonograph.ai/og/guide.jpg" />
+<meta name="twitter:image:alt" content="Holonograph, Guide: Operating the Instrument" />
+<meta name="twitter:card" content="summary_large_image" />
+<meta name="twitter:site" content="@holonograph" />
+<meta name="twitter:title" content="Running the lens · Holonograph Guide" />
+<meta name="twitter:description" content="Where records live, which token opens what, what a license covers, how to update, back up and erase, and the limits to plan for." />
+<link rel="icon" href="/favicon.ico" sizes="32x32" />
+<link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+<link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Kodchasan:wght@200;300&display=swap" rel="stylesheet" />
+<link rel="stylesheet" href="../site.css?v=2" />
+  <link rel="stylesheet" href="../mobilenav.css?v=2" />
+  <link rel="stylesheet" href="./_assets/guide.css?v=10" />
+<!-- Google tag (gtag.js): deferred / async so it never blocks first paint -->
+<script async src="https://www.googletagmanager.com/gtag/js?id=G-MX42B47LTP"></script>
+<script>
+  window.dataLayer = window.dataLayer || [];
+  function gtag(){dataLayer.push(arguments);}
+  gtag('js', new Date());
+  gtag('config', 'G-MX42B47LTP', { client_storage: 'none' });
+</script>
+</head>
+<body>
+  <header class="site-header">
+    <div class="wrap"><nav>
+      <a class="brand" href="/"><span class="mark"><b>H</b>OLONOGRAPH<sup class="tm">&trade;</sup></span><span class="pp">patent&nbsp;pending</span></a>
+      <span class="nav-links"><a href="/ai-attribution">AI Attribution</a><a href="/attention-spine">Attention Spine</a><a href="/authority-governance/">Authority</a><a href="/seams">Seams</a><a href="/builders">Builders</a><a href="/guide/" class="on">Guide</a></span>
+      <a class="pill" href="/contact">Request a demo</a>
+    </nav></div>
+  </header>
+
+  <div class="guide-shell">
+
+    <aside class="guide-sidebar" aria-label="Chapter list">
+      <p class="guide-sidebar-title">The Guide</p>
+      <a class="guide-search" href="./all" data-guide-search>
+        <svg class="gs-icon" width="13" height="13" viewBox="0 0 16 16" fill="none" aria-hidden="true"><circle cx="6.8" cy="6.8" r="4.6" stroke="currentColor" stroke-width="1.6"/><path d="M10.3 10.3L14 14" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
+        <span class="gs-label">Search the Guide</span>
+        <span class="gs-key" data-guide-search-key>⌘K</span>
+      </a>
+      <ol>
+        <li class="s-part">Overview</li>
+        <li><span class="s-num">01</span><a href="./overview" class="s-ttl">Overview &amp; first principles</a></li>
+        <li class="s-part">Operating the lens</li>
+        <li><span class="s-num">02</span><a href="./surface-contracts" class="s-ttl">Surface contracts</a></li>
+        <li><span class="s-num">03</span><a href="./snapshot" class="s-ttl">The four-layer snapshot</a></li>
+        <li><span class="s-num">04</span><a href="./substrate-columns" class="s-ttl">Substrate columns</a></li>
+        <li><span class="s-num">05</span><a href="./sdk-reference" class="s-ttl">SDK reference</a></li>
+        <li><span class="s-num">06</span><a href="./mediating-lens" class="s-ttl">The mediating lens</a></li>
+        <li><span class="s-num">07</span><a href="./swarms-and-sources" class="s-ttl">Swarms and sources</a></li>
+        <li><span class="s-num">08</span><a href="./run-modes" class="s-ttl">Run modes</a></li>
+        <li><span class="s-num">09</span><a href="./sidecar" class="s-ttl">Sidecar / OTel integration</a></li>
+        <li><span class="s-num">10</span><a href="./topology-scanner" class="s-ttl">Surface topology scanner</a></li>
+        <li><span class="s-num">11</span><a href="./multiplexer" class="s-ttl">The multiplexer</a></li>
+        <li><span class="s-num">12</span><a href="./drift-attribution" class="s-ttl">Drift attribution</a></li>
+        <li><span class="s-num">13</span><a href="./variance-isolation" class="s-ttl">Variance isolation and declared axes</a></li>
+        <li><span class="s-num">14</span><a href="./lessons-pipeline" class="s-ttl">The lessons pipeline</a></li>
+        <li class="s-part">Judge validity</li>
+        <li><span class="s-num">15</span><a href="./conformance" class="s-ttl">Conformance &amp; fixtures</a></li>
+        <li><span class="s-num">16</span><a href="./rubric-coverage" class="s-ttl">Rubric coverage and de-saturation</a></li>
+        <li><span class="s-num">17</span><a href="./facet-separability" class="s-ttl">Facet separability</a></li>
+        <li><span class="s-num">18</span><a href="./judge-modes" class="s-ttl">Judge modes and reflection</a></li>
+        <li class="s-part">Seams and soak</li>
+        <li><span class="s-num">19</span><a href="./seams" class="s-ttl">Seams</a></li>
+        <li><span class="s-num">20</span><a href="./seam-monitor" class="s-ttl">The seam monitor</a></li>
+        <li><span class="s-num">21</span><a href="./attention-spine" class="s-ttl">The attention spine</a></li>
+        <li class="s-part">Authority and governance</li>
+        <li><span class="s-num">22</span><a href="./authority" class="s-ttl">Authority</a></li>
+        <li><span class="s-num">23</span><a href="./authority-governance" class="s-ttl">Authority governance</a></li>
+        <li class="s-part">Operational utilities</li>
+        <li><span class="s-num">24</span><a href="./subscriptions" class="s-ttl">Route a verdict to a human</a></li>
+        <li><span class="s-num">25</span><a href="./outcome-delivery" class="s-ttl">Outcome delivery</a></li>
+        <li><span class="s-num">26</span><a href="./compaction" class="s-ttl">Compaction &amp; husking</a></li>
+        <li><span class="s-num">27</span><a href="./dashboard" class="s-ttl">The dashboard</a></li>
+        <li class="current"><span class="s-num">28</span><a href="./running-the-lens" class="s-ttl">Running the lens</a></li>
+      </ol>
+    </aside>
+
+    <main class="guide-main">
+      <article>
+
+        <p class="guide-eyebrow">Chapter 28</p>
+        <h1 class="guide-h1">Running the lens</h1>
+        <p class="guide-meta"></p>
+
+        <p class="guide-lede">
+          The lens runs on your own infrastructure, with your own keys and your own datastore. This chapter covers what its operator needs to know: storage, tokens, the license, updates, backups, erasing and limits.
+        </p>
+
+        <h2 id="what-it-is">What it is</h2>
+
+        <p>
+          One program, delivered as a container image or a signed binary. It needs a datastore, a key for each model vendor you call, and a token. Settings are environment variables. They start with <code>APERTURE_</code>, an earlier name for the same product.
+        </p>
+
+        <p>
+          <strong>What leaves your infrastructure:</strong> the model calls, to the vendors whose keys you supplied, and any <a href="./subscriptions">webhooks</a> you configure. The lens sends nothing to Precision Innovations, and checks its license without contacting anyone.
+        </p>
+
+        <h2 id="where-records-live">Where records live</h2>
+
+        <p>
+          Holonograph connects to a datastore, and that is where records are kept. The machine only runs the program, so it can be replaced without losing anything, and storage grows separately from compute.
+        </p>
+
+        <div class="guide-table-wrap">
+          <table class="guide-table">
+            <thead><tr><th>Backend</th><th>Use it for</th></tr></thead>
+            <tbody>
+              <tr><td>PostgreSQL 13 or later</td><td>The recommended choice, managed or your own. Set <code>APERTURE_STORE_BACKEND=postgres</code> and the connection string in <code>APERTURE_POSTGRES_URL</code>.</td></tr>
+              <tr><td>Firestore</td><td>Deployments on Google Cloud, with the Firestore build of the lens.</td></tr>
+              <tr><td>Files on a disk</td><td>Trials. Set <code>APERTURE_STORE_DIR</code>. It recovers more slowly after a crash, stops recording when the disk is full, and is only as safe as the last backup of the machine.</td></tr>
+              <tr><td>Memory</td><td>Local experiments. Everything is lost on restart. This is what you get when no storage is configured.</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div class="guide-callout">
+          <span class="callout-label">Check this before real traffic</span>
+          A lens with no storage configured starts normally and forgets everything when it restarts. <code>GET /holonograph/health</code> names the backend in <code>storeBackend</code>.
+        </div>
+
+        <p>
+          Other datastores are added as customers need them, so ask if yours is not listed.
+        </p>
+
+        <p>
+          <strong>Moving from a disk to PostgreSQL.</strong> Stop the lens, then run it once with <code>--copy-store-to-postgres</code> and both settings present. It reads each record back to compare it, and leaves the files as they were.
+        </p>
+
+        <p>
+          <strong>One running copy per set of records.</strong> A second copy waits until the first has gone, so two can never write to the same records.
+        </p>
+
+        <h2 id="tokens">Tokens</h2>
+
+        <p>
+          Every request carries <code>Authorization: Bearer &lt;token&gt;</code> and a <a href="./run-modes">run mode</a>. Without a token configured, the lens refuses to start. <code>APERTURE_ALLOW_NO_AUTH=true</code> overrides that for local development, and then it only listens on the machine itself.
+        </p>
+
+        <div class="guide-table-wrap">
+          <table class="guide-table">
+            <thead><tr><th>Setting</th><th>Who holds it</th><th>What it opens</th></tr></thead>
+            <tbody>
+              <tr><td><code>APERTURE_AGENT_TOKEN</code></td><td>The agent</td><td>Model calls, recording events, outage marks, OpenTelemetry traces, and reading the contract, health, version and license. Everything else answers <code>403</code>.</td></tr>
+              <tr><td><code>APERTURE_TOKEN</code></td><td>The operator</td><td>Everything, including reading records, approvals and contract changes. It is also the token the dashboard asks for in its settings.</td></tr>
+              <tr><td><code>APERTURE_OPERATOR_IDENTITIES_PATH</code></td><td>Each person who approves</td><td>A JSON list that gives each person a token of their own.</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <p>
+          Give the agent its own token. An agent that holds the operator token can change how it is measured and approve its own findings.
+        </p>
+
+        <p>
+          With one operator token, the lens takes the approver's name as given. With a list of people, it checks the name against the token and answers <code>403</code> when they differ:
+        </p>
+
+        <pre><code>[
+  { "operatorId": "first-person", "token": "&lt;their token&gt;" },
+  { "operatorId": "second-person", "token": "&lt;their token&gt;" }
+]</code></pre>
+
+        <p>
+          The dashboard page has a password of its own, <code>APERTURE_DASHBOARD_PASSWORD</code>, with the user name <code>operator</code>. Without it, anyone who can reach the address can open the page, but still needs a token to see any data.
+        </p>
+
+        <h2 id="the-license">The license</h2>
+
+        <p>
+          Licensed builds read a signed file, named by <code>APERTURE_LICENSE_PATH</code>. <code>GET /lens/license</code> returns its state, and the dashboard shows a notice for the last 30 days.
+        </p>
+
+        <div class="guide-table-wrap">
+          <table class="guide-table">
+            <thead><tr><th>State</th><th>When</th><th>What works</th></tr></thead>
+            <tbody>
+              <tr><td><code>valid</code></td><td>Until the end date</td><td>Everything</td></tr>
+              <tr><td><code>grace</code></td><td>After the end date, until <code>graceUntil</code>. Normally 30 days</td><td>Everything</td></tr>
+              <tr><td><code>gated</code></td><td>After the grace period</td><td>Only the list below</td></tr>
+              <tr><td><code>invalid</code></td><td>No license has ever been accepted. <code>reason</code> says why</td><td>Only the list below</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <p>
+          <strong>Your agent keeps running whatever the state.</strong> These stay open: model calls, reading the contract, recording, retention, compaction, erasing, and health, version and license status.
+        </p>
+
+        <p>
+          These close, with <code>402</code> and the code <code>license_gated</code>: the dashboard, reading records, evaluations, approvals and contract changes. An agent that registers its contract at start-up must carry on when that is refused.
+        </p>
+
+        <p>
+          To renew, replace the file. The lens picks it up within 30 seconds, without a restart, and everything opens again, including the records stored while it was closed.
+        </p>
+
+        <h2 id="updating">Updating</h2>
+
+        <p>
+          An update replaces the program. Records, contract, settings and license stay. Read the release notes, take a backup, then start the new image on the same datastore. Calls fail for a few seconds while it restarts, so have the agent retry.
+        </p>
+
+        <p>
+          <code>GET /lens/release</code> says which version is running. <code>GET /lens/version</code> does not: it returns the version label the deployment is configured with.
+        </p>
+
+        <div class="guide-callout">
+          <span class="callout-label">Before going back to an older version</span>
+          An older lens may not know something your contract now uses, and then it refuses to start. Send it a contract it accepts before you switch back. For example, <code>identifier</code> columns need 0.52.2.
+        </div>
+
+        <h2 id="backups">Backups</h2>
+
+        <p>
+          The lens does not back itself up. Use your datastore's own backups, and restore one before you rely on it. Beside the datastore, the lens keeps a few files in its store directory, such as compaction archives and drafted fixtures, so back up that disk too.
+        </p>
+
+        <p>
+          Never edit or delete records by hand. They are sealed together, and the lens reports the break.
+        </p>
+
+        <h2 id="erasing-records">Erasing records</h2>
+
+        <p>
+          For a request to delete someone's data. The content goes, and so do the values that identify them, in the records, their compacted copies, archives, findings, notes and drafts. Scores and statistics stay. <strong>It cannot be undone,</strong> so it takes two requests. The dashboard does the same under <strong>Curate, Retention</strong>.
+        </p>
+
+        <h3 id="plan">Plan</h3>
+
+        <pre><code>POST /holonograph/archive/erase/plan
+
+{
+  "predicate": { "kind": "conversation", "column": "case_number", "conversationId": "24-1187" },
+  "identifierColumns": ["client_email"]
+}</code></pre>
+
+        <div class="guide-table-wrap">
+          <table class="guide-table">
+            <thead><tr><th>To choose the records</th><th><code>predicate</code></th></tr></thead>
+            <tbody>
+              <tr><td>A value in one of your columns</td><td><code>{ "kind": "conversation", "column": "…", "conversationId": "…" }</code></td></tr>
+              <tr><td>The start of the correlation id</td><td><code>{ "kind": "correlation-prefix", "prefix": "…" }</code></td></tr>
+              <tr><td>A surface and a period</td><td><code>{ "kind": "surface-window", "surfaceId": "…", "since": "…", "until": "…" }</code></td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <p>
+          The plan changes nothing. Read <code>members</code>, the number of records it covers, and <code>columnsKept</code>, the columns that will stay readable. If one of those identifies a person, add it to <code>identifierColumns</code> and plan again. <strong>An erased record cannot be erased a second time.</strong>
+        </p>
+
+        <h3 id="erase">Erase</h3>
+
+        <p>
+          Send the same plan back with its id. If records have changed since, the lens refuses it and you plan again.
+        </p>
+
+        <pre><code>POST /holonograph/archive/erase
+
+{
+  "plan": {
+    "predicate": { "kind": "conversation", "column": "case_number", "conversationId": "24-1187" },
+    "identifierColumns": ["client_email"]
+  },
+  "planId": "&lt;from the plan&gt;",
+  "approverId": "&lt;your name&gt;",
+  "acknowledgeIrreversible": true
+}</code></pre>
+
+        <p>
+          It cannot reach copies outside the lens: backups, webhooks already sent, files you exported, and anything you approved that quotes a record. Restoring a backup brings the records back, so erase them again.
+        </p>
+
+        <h2 id="limits-and-settings">Limits and settings</h2>
+
+        <div class="guide-table-wrap">
+          <table class="guide-table">
+            <thead><tr><th>Setting</th><th>Default</th><th>What it does</th></tr></thead>
+            <tbody>
+              <tr><td><code>APERTURE_LIGHT_SOURCE_ID</code></td><td><code>anthropic/claude-haiku/4-5</code></td><td>The model used when no routing names one: vendor, family and version, with dashes</td></tr>
+              <tr><td><code>APERTURE_ANTHROPIC_FAMILIES</code></td><td>Haiku, Sonnet, Opus</td><td>Which families may be called. <code>APERTURE_OPENAI_FAMILIES</code>, <code>APERTURE_GOOGLE_FAMILIES</code> and <code>APERTURE_XAI_FAMILIES</code> do the same for the other vendors. Add newer families here</td></tr>
+              <tr><td><code>APERTURE_VENDOR_TIMEOUT_MS</code></td><td><code>180000</code></td><td>Longest wait for one model call</td></tr>
+              <tr><td><code>APERTURE_RATE_LIMIT_MAX</code></td><td><code>600</code></td><td>Requests a minute from one address. Above it: <code>429</code></td></tr>
+              <tr><td><code>APERTURE_JSON_BODY_LIMIT_BYTES</code></td><td>1 MiB</td><td>Largest request. Above it: <code>413</code></td></tr>
+              <tr><td><code>APERTURE_ENABLE_LESSONS</code></td><td>off</td><td>Drafting of lessons, skills and fixtures. The contract must declare <a href="./surface-contracts">system surfaces</a> first</td></tr>
+              <tr><td><code>APERTURE_OTLP_INGEST</code></td><td>off</td><td>Takes records as <a href="./sidecar">OpenTelemetry traces</a></td></tr>
+              <tr><td><code>APERTURE_RUBRIC_DIR</code></td><td>working directory</td><td>Where the rubric files named in the contract are read from</td></tr>
+              <tr><td><code>APERTURE_DISABLE_DASHBOARD</code></td><td>off</td><td>Turns off the dashboard</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <p>
+          A contract file is read only when the lens has no contract yet. After that the stored contract wins, and you change it <a href="./surface-contracts">through the API</a>.
+        </p>
+
+        <h2 id="reading-the-output">Reading the output</h2>
+
+        <p>
+          <code>GET /holonograph/health</code> answers without a run mode, for monitors. <code>status</code> is <code>ok</code>, or <code>degraded</code> when the lens is up but something needs attention, such as a datastore it cannot reach or low disk space. Check the status text, because a degraded lens still answers.
+        </p>
+
+        <h2 id="reference">Reference</h2>
+
+        <div class="guide-table-wrap">
+          <table class="guide-table">
+            <thead><tr><th>Method &amp; path</th><th>Purpose</th></tr></thead>
+            <tbody>
+              <tr><td><code>GET /holonograph/health</code></td><td>Health, storage backend, drafting</td></tr>
+              <tr><td><code>GET /lens/release</code></td><td>The version running</td></tr>
+              <tr><td><code>GET /lens/license</code></td><td>License state and end date</td></tr>
+              <tr><td><code>POST /holonograph/archive/erase/plan</code></td><td>What an erasure would cover</td></tr>
+              <tr><td><code>POST /holonograph/archive/erase</code></td><td>Carry out a plan</td></tr>
+              <tr><td><code>GET /holonograph/retention/policy</code></td><td>How long records stay whole. See <a href="./compaction">Compaction</a></td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <nav class="guide-nav" aria-label="Chapter navigation">
+          <a href="./dashboard" class="nav-prev">
+            <span class="nav-label">Previous</span>
+            <span class="nav-title">The dashboard</span>
+          </a>
+          <a href="./" class="nav-next">
+            <span class="nav-label">Back to</span>
+            <span class="nav-title">All chapters</span>
+          </a>
+        </nav>
+
+      </article>
+    </main>
+  </div>
+
+  <footer class="guide-footer">
+    <span>© 2026 Precision Innovations LLC</span>
+    <span>Chapter 28 · Running the lens</span>
+    <span>Patent pending <span class="dot">·</span> <span data-guide-version></span></span>
+  </footer>
+<script src="./_assets/guide-search.js"></script>
+<script src="../guidenav.js"></script>
+<script src="../intent.js?v=1" defer></script>
+<script src="../mobilenav.js?v=2"></script>
+</body>
+</html>

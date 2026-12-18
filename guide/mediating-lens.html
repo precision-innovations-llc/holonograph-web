@@ -97,6 +97,7 @@
         <li><span class="s-num">25</span><a href="./outcome-delivery" class="s-ttl">Outcome delivery</a></li>
         <li><span class="s-num">26</span><a href="./compaction" class="s-ttl">Compaction &amp; husking</a></li>
         <li><span class="s-num">27</span><a href="./dashboard" class="s-ttl">The dashboard</a></li>
+        <li><span class="s-num">28</span><a href="./running-the-lens" class="s-ttl">Running the lens</a></li>
       </ol>
     </aside>
 
@@ -114,7 +115,7 @@
         <h2 id="what-it-is">What it is</h2>
 
         <p>
-          The lens is a bidirectional in-process mediator between your agent and the model. Your agent doesn't call the vendor directly; it calls <code>POST /holonograph/messages</code> on the local Holonograph daemon, and Holonograph forwards to the vendor on your behalf. Both directions of the exchange (request out and response back) pass through the same code path.
+          The lens is a bidirectional mediator between your agent and the model, running as its own process next to your agent. Your agent doesn't call the vendor directly; it calls <code>POST /holonograph/messages</code> on the Holonograph daemon, and Holonograph forwards to the vendor on your behalf. Both directions of the exchange (request out and response back) pass through the same code path.
         </p>
 
         <p>
@@ -122,7 +123,7 @@
         </p>
 
         <ul>
-          <li><strong>One boundary, two directions.</strong> Every call has a single owning process that sees the wire before and after. Nothing is reconstructed from logs after the fact.</li>
+          <li><strong>One boundary, two directions.</strong> Every call has a single owning process that sees the wire before and after, so the request, the response, the model served and the timing come from the call itself.</li>
           <li><strong>Vendor-agnostic capture.</strong> The daemon speaks each vendor's protocol at the outbound edge, then hands your agent back a consistent shape at the inbound edge.</li>
           <li><strong>No SDK version coupling in your code.</strong> When a vendor changes their SDK, the change is absorbed at the lens, not in every consumer.</li>
         </ul>
@@ -130,7 +131,7 @@
         <h2 id="why-it-matters">Why it matters</h2>
 
         <p>
-          The alternative, instrumenting the agent's code with logging calls, has two structural weaknesses. Log lines can only record what the developer thought to log, and the log format is coupled to the agent's version of the vendor SDK. Placement side-steps both. Because the lens owns the boundary, capture is a property of the architecture, not a discipline the developer must remember.
+          The alternative, instrumenting the agent's code with logging calls, has two structural weaknesses. Log lines can only record what the developer thought to log, and the log format is coupled to the agent's version of the vendor SDK. Placement side-steps both: what is observed about a call does not depend on what the developer chose to log. Storing it takes one more step. The lens keeps nothing from the call itself, and the record is written when you report the outcome with <code>reportOutcome</code> or <code>POST /lens/events</code>. A call you never report is not in your history.
         </p>
 
         <div class="guide-callout">
@@ -142,7 +143,7 @@
 
         <h3 id="direct-http">Direct HTTP</h3>
 
-        <p>The endpoint accepts a shape closely mirroring a vendor's messages call, plus a required <code>surfaceId</code> that ties the call to your contract.</p>
+        <p>The endpoint accepts a shape close to a vendor's messages call, plus a required <code>surfaceId</code> that ties the call to your contract. Message content and <code>system</code> are lists of blocks. A plain string is refused with <code>400</code>.</p>
 
         <pre><code>POST /holonograph/messages
 Authorization: Bearer &lt;token&gt;
@@ -152,9 +153,9 @@ Content-Type: application/json
 {
   "surfaceId": "classify-intent",
   "messages": [
-    { "role": "user", "content": "why was I charged twice?" }
+    { "role": "user", "content": [{ "kind": "text", "text": "why was I charged twice?" }] }
   ],
-  "system": "You are a billing triage assistant.",
+  "system": [{ "kind": "text", "text": "You are a billing triage assistant." }],
   "temperature": 0.2,
   "maxOutputTokens": 512,
   "tools": [ /* ... */ ],
@@ -168,52 +169,72 @@ Content-Type: application/json
   "correlationId": "corr_01H...",
   "surfaceId": "classify-intent",
   "lightSourceId": "anthropic/claude-sonnet/5",
-  "result": { /* the primary model's response */ },
-  "observerRecords": [ /* multiplex observers, if any */ ],
-  "gateOutcome": null,
-  "substituted": false
+  "occurredAt": "2026-12-18T18:22:14.812Z",
+  "runMode": "production",
+  "result": {
+    "ok": true,
+    "content": [{ "kind": "text", "text": "You were charged twice because..." }],
+    "tokens": { "input": 412, "output": 96 },
+    "latencyMs": 1840,
+    "rawResponse": { /* the vendor response as returned */ }
+  },
+  "record": { /* the full call record, for reporting the outcome */ }
 }</code></pre>
 
         <h3 id="via-the-sdk">Via the SDK</h3>
 
         <p>
-          Most integrations use the SDK's <code>messages.create()</code>, which wraps the endpoint and returns a call handle documented in <a href="./sdk-reference">SDK reference</a>. The wire shape above is what the handle's <code>.result</code> is unpacked from.
+          Most integrations use the SDK's <code>messages.create()</code>, which wraps the endpoint and returns a call handle documented in <a href="./sdk-reference">SDK reference</a>. The handle's <code>.result</code> is the response above, so the model's own answer is one level down, in <code>.result.result</code>.
         </p>
 
         <pre><code>const handle = await client.messages.create({
   surfaceId: "classify-intent",
-  messages: [{ role: "user", content: "why was I charged twice?" }],
-  system: "You are a billing triage assistant.",
+  messages: [{ role: "user", content: [{ kind: "text", text: "why was I charged twice?" }] }],
+  system: [{ kind: "text", text: "You are a billing triage assistant." }],
   temperature: 0.2,
   maxOutputTokens: 512
 });
-const answer = handle.result;</code></pre>
+const { result } = handle.result;
+if (!result.ok) throw new Error(result.error.message);
+const answer = result.content
+  .filter((block) =&gt; block.kind === "text")
+  .map((block) =&gt; block.text)
+  .join("");</code></pre>
+
+        <p>
+          A vendor error does not fail the HTTP call. It arrives as <code>200</code> with <code>result.ok: false</code> and an <code>error</code> that says whether a retry may help. Check <code>ok</code> first.
+        </p>
 
         <h3 id="overrides-that-ride-along">Overrides that ride along</h3>
 
         <p>Two request fields let you override the surface's contract for a single call, when you know what you're doing:</p>
 
         <ul>
-          <li><code>systemOverride</code>: replaces the system prompt for this call only. Does not mutate the contract.</li>
-          <li><code>lightSourceIdOverride</code>: routes this call to a specific vendor instead of the surface's default routing. Useful for reproducing an issue against a known-good model.</li>
+          <li><code>systemOverride</code>: a plain string that replaces the system prompt for this call only. It wins over <code>system</code>. Does not mutate the contract.</li>
+          <li><code>lightSourceIdOverride</code>: routes this call to a specific model instead of the surface's default routing. Useful for reproducing an issue against a known-good model.</li>
         </ul>
 
         <h2 id="reading-the-output">Reading the output</h2>
 
-        <p>Five fields on the response matter:</p>
+        <p>These fields on the response matter most. Those marked optional are left out when they do not apply:</p>
 
         <div class="guide-table-wrap">
           <table class="guide-table">
             <thead><tr><th>Field</th><th>Shape</th><th>What it tells you</th></tr></thead>
             <tbody>
-              <tr><td><code>callId</code></td><td>string</td><td>The unique identifier of this call. Use it in a subsequent <code>reportOutcome</code> if you're not using the SDK handle.</td></tr>
+              <tr><td><code>callId</code></td><td>string</td><td>The unique identifier of this call. To report the outcome without the SDK, build an event from <code>record</code> and send it to <code>POST /lens/events</code>; see <a href="./snapshot#ingest-an-event">Ingest an event</a>.</td></tr>
               <tr><td><code>correlationId</code></td><td>string</td><td>Ties this call to the evaluation it belongs to. If you passed one in, it comes back unchanged; if not, one was generated.</td></tr>
               <tr><td><code>surfaceId</code></td><td>string</td><td>Echo of the surface this call was made against.</td></tr>
-              <tr><td><code>lightSourceId</code></td><td>string</td><td>The vendor and model that actually produced the response (<code>vendor/model/version</code>). Reflects the effective routing after any override.</td></tr>
-              <tr><td><code>result</code></td><td>object</td><td>The primary model's response, in a shape your agent uses.</td></tr>
-              <tr><td><code>observerRecords</code></td><td>array</td><td>Under multiplex routing, the captured records from the observer vendors. Empty when not multiplexing.</td></tr>
-              <tr><td><code>gateOutcome</code></td><td>object (opt)</td><td>Present when a gate fired (e.g. content-policy gate, cost cap). Null otherwise.</td></tr>
-              <tr><td><code>substituted</code></td><td>boolean</td><td>True when the response was substituted (e.g. a cached hit, a canned refusal). Downstream analyses use this to distinguish substitute from live-generated.</td></tr>
+              <tr><td><code>lightSourceId</code></td><td>string</td><td>The model the call was sent to (<code>vendor/family/version</code>), after any override. What the vendor says it served is in <code>result.servedModel</code>.</td></tr>
+              <tr><td><code>result</code></td><td>object</td><td>The primary model's response, in one shape for every vendor: <code>ok</code>, <code>content</code>, <code>toolCalls</code>, <code>tokens</code>, <code>latencyMs</code>, <code>stopReason</code>. With <code>ok: false</code> it carries <code>error</code> instead.</td></tr>
+              <tr><td><code>record</code></td><td>object</td><td>The full record of the primary call. It is what the SDK builds the event from.</td></tr>
+              <tr><td><code>observerRecords</code></td><td>array (opt)</td><td>Under multiplex routing, the captured records from the observer models.</td></tr>
+              <tr><td><code>retryRecords</code></td><td>array (opt)</td><td>The earlier attempts, when a gate asked for a retry.</td></tr>
+              <tr><td><code>gateOutcome</code></td><td>object (opt)</td><td>Present whenever a gate ran, including when the response passed. <code>action</code> says what happened, and <code>failedDimensionIds</code> which dimensions failed. See <a href="./judge-modes">Judge modes</a>.</td></tr>
+              <tr><td><code>substituted</code></td><td><code>true</code> (opt)</td><td>A gate blocked the response and <code>result</code> is your canned message. <code>record</code> still holds what the model said.</td></tr>
+              <tr><td><code>unroutedSurface</code></td><td><code>true</code> (opt)</td><td>The surface has no routing, so the call used the override or the deployment's default model, with no gates.</td></tr>
+              <tr><td><code>servedOptions</code>, <code>forcedToolCompat</code>, <code>outputFloorApplied</code></td><td>(opt)</td><td>What the lens changed or observed in the request it sent on, such as a raised output cap.</td></tr>
+              <tr><td><code>streamingDowngraded</code></td><td><code>true</code> (opt)</td><td>You asked for streaming and got a complete response instead.</td></tr>
             </tbody>
           </table>
         </div>
@@ -226,22 +247,48 @@ const answer = handle.result;</code></pre>
           <table class="guide-table">
             <thead><tr><th>Field</th><th>Shape</th><th>Notes</th></tr></thead>
             <tbody>
-              <tr><td><code>surfaceId</code></td><td>string (req)</td><td>Must exist on the active contract.</td></tr>
-              <tr><td><code>messages[]</code></td><td>array (req)</td><td>The conversation turns.</td></tr>
-              <tr><td><code>system</code></td><td>string (opt)</td><td>System prompt.</td></tr>
-              <tr><td><code>systemOverride</code></td><td>string (opt)</td><td>Per-call system prompt override.</td></tr>
+              <tr><td><code>surfaceId</code></td><td>string (req)</td><td>The surface this call belongs to. One with no routing is still served; see <code>unroutedSurface</code> above.</td></tr>
+              <tr><td><code>messages[]</code></td><td>array (req)</td><td>The conversation turns. <code>role</code> is <code>system</code>, <code>user</code>, <code>assistant</code> or <code>tool</code>; <code>content</code> is a list of blocks, for example <code>[{ "kind": "text", "text": "..." }]</code>.</td></tr>
+              <tr><td><code>system</code></td><td>block[] (opt)</td><td>System prompt, as a list of blocks.</td></tr>
+              <tr><td><code>systemOverride</code></td><td>string (opt)</td><td>Per-call system prompt override. A plain string, not a list.</td></tr>
               <tr><td><code>additionalSkills</code></td><td>string[] (opt)</td><td>Extra skills to inject for this call.</td></tr>
               <tr><td><code>additionalContextTags</code></td><td>string[] (opt)</td><td>Extra context tags this call carries.</td></tr>
-              <tr><td><code>lightSourceIdOverride</code></td><td>string (opt)</td><td>Overrides the surface's default routing.</td></tr>
+              <tr><td><code>lightSourceIdOverride</code></td><td>string (opt)</td><td>Overrides the surface's default routing, as <code>vendor/family/version</code>.</td></tr>
               <tr><td><code>maxOutputTokens</code></td><td>number (opt)</td><td>Cap on the model's output length.</td></tr>
-              <tr><td><code>temperature</code></td><td>number (opt)</td><td>Model sampling temperature.</td></tr>
-              <tr><td><code>tools</code></td><td>array (opt)</td><td>Tool declarations.</td></tr>
-              <tr><td><code>toolChoice</code></td><td>object (opt)</td><td>Which tool the model must invoke.</td></tr>
-              <tr><td><code>cacheControl</code></td><td>object (opt)</td><td>Provider caching hints.</td></tr>
+              <tr><td><code>temperature</code></td><td>number (opt)</td><td>Model sampling temperature, 0 to 2.</td></tr>
+              <tr><td><code>tools</code></td><td>array (opt)</td><td>Tool declarations: <code>{ name, description?, input_schema }</code>.</td></tr>
+              <tr><td><code>toolChoice</code></td><td>object (opt)</td><td><code>{ "type": "auto" }</code>, <code>"any"</code> or <code>"none"</code>, or <code>{ "type": "tool", "name": "..." }</code>.</td></tr>
+              <tr><td><code>cacheControl</code></td><td><code>"on"</code> or <code>"off"</code> (opt)</td><td>Whether to use the vendor's prompt cache for this call.</td></tr>
+              <tr><td><code>vendorOptions</code></td><td>object (opt)</td><td>Options only that vendor has. Each vendor has a list of allowed keys, and any other is a <code>400</code>.</td></tr>
+              <tr><td><code>stream</code></td><td>boolean (opt)</td><td>Accepted, but streaming is planned and not in 0.52.2. The call completes and sets <code>streamingDowngraded</code>.</td></tr>
               <tr><td><code>correlationId</code></td><td>string (opt)</td><td>Pre-existing correlation id to bind this call to a prior evaluation.</td></tr>
             </tbody>
           </table>
         </div>
+
+        <p>
+          An unknown field is refused with <code>400</code>.
+        </p>
+
+        <h3 id="which-models-it-may-call">Which models it may call</h3>
+
+        <div class="guide-table-wrap">
+          <table class="guide-table">
+            <thead><tr><th>Setting</th><th>Default</th><th>What it does</th></tr></thead>
+            <tbody>
+              <tr><td><code>APERTURE_LIGHT_SOURCE_ID</code></td><td><code>anthropic/claude-haiku/4-5</code></td><td>The model for a surface with no routing.</td></tr>
+              <tr><td><code>APERTURE_ANTHROPIC_FAMILIES</code></td><td><code>claude-haiku,claude-sonnet,claude-opus</code></td><td>Anthropic model families it may call.</td></tr>
+              <tr><td><code>APERTURE_OPENAI_FAMILIES</code></td><td><code>gpt-4o,gpt-4o-mini,gpt-4-turbo</code></td><td>OpenAI model families it may call.</td></tr>
+              <tr><td><code>APERTURE_GOOGLE_FAMILIES</code></td><td><code>gemini-1-5-pro,gemini-1-5-flash,gemini-2-0-flash</code></td><td>Google model families it may call.</td></tr>
+              <tr><td><code>APERTURE_XAI_FAMILIES</code></td><td><code>grok-4,grok-3,grok-3-mini</code></td><td>xAI model families it may call.</td></tr>
+              <tr><td><code>APERTURE_VENDOR_TIMEOUT_MS</code></td><td><code>180000</code></td><td>The longest wait for one model call.</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <p>
+          Model ids use dashes, never dots: <code>anthropic/claude-opus/4-8</code>. Every other setting is in <a href="./running-the-lens">Running the lens</a>.
+        </p>
 
         <nav class="guide-nav" aria-label="Chapter navigation">
           <a href="./sdk-reference" class="nav-prev">

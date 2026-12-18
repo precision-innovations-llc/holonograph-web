@@ -97,6 +97,7 @@
         <li><span class="s-num">25</span><a href="./outcome-delivery" class="s-ttl">Outcome delivery</a></li>
         <li class="current"><span class="s-num">26</span><a href="./compaction" class="s-ttl">Compaction &amp; husking</a></li>
         <li><span class="s-num">27</span><a href="./dashboard" class="s-ttl">The dashboard</a></li>
+        <li><span class="s-num">28</span><a href="./running-the-lens" class="s-ttl">Running the lens</a></li>
       </ol>
     </aside>
 
@@ -124,10 +125,14 @@
             <tbody>
               <tr><td><code>POST /lens/retention/plan</code></td><td>Always a dry run. Reports what would be compacted and writes nothing.</td></tr>
               <tr><td><code>POST /lens/retention/compact</code></td><td>Executes an approved plan. Approver-gated.</td></tr>
-              <tr><td><code>POST /lens/retention/unseal</code></td><td>Undoes an archive-mode seal.</td></tr>
+              <tr><td><code>POST /lens/retention/unseal</code></td><td>Undoes an archive-mode seal. Approver-gated.</td></tr>
             </tbody>
           </table>
         </div>
+
+        <p>
+          By default nothing is compacted and nothing is deleted. All of this works on Postgres, Firestore and the filesystem store.
+        </p>
 
         <h3 id="retention-classes">Retention classes</h3>
 
@@ -190,8 +195,39 @@
           <li>Plan first and read the plan. It is a dry run by construction, not by flag.</li>
           <li>Compact against an approved plan. The approval is the gate.</li>
           <li>Prefer archive mode where the payload may be wanted again; an archive seal can be unsealed, a delete cannot.</li>
-          <li>Every consumer of event history declares its post-compaction fidelity, so check that declaration before compacting a span an analysis still depends on.</li>
+          <li>Every consumer of event history declares its post-compaction fidelity, so check that declaration before compacting a span an analysis still depends on. The plan lists it under <code>consumers</code>.</li>
         </ul>
+
+        <pre><code>POST /lens/retention/plan
+{ "mode": "archive", "olderThanDays": 90 }</code></pre>
+
+        <p>
+          Then send the same plan back, with the <code>planId</code> from the reply:
+        </p>
+
+        <pre><code>POST /lens/retention/compact
+{
+  "plan": { "mode": "archive", "olderThanDays": 90 },
+  "planId": "&lt;from the plan&gt;",
+  "approverId": "&lt;your name&gt;"
+}</code></pre>
+
+        <div class="guide-table-wrap">
+          <table class="guide-table">
+            <thead><tr><th>Plan field</th><th>Values</th><th>Notes</th></tr></thead>
+            <tbody>
+              <tr><td><code>mode</code></td><td><code>archive</code>, <code>delete</code></td><td>Required. <code>delete</code> cannot be undone, and <code>/compact</code> then needs <code>acknowledgeIrreversible: true</code>.</td></tr>
+              <tr><td><code>olderThanDays</code> or <code>before</code></td><td>number, or <code>YYYY-MM-DD</code></td><td>Exactly one of the two.</td></tr>
+              <tr><td><code>tier</code></td><td><code>husk</code> (default), <code>summary</code></td><td><code>summary</code> goes further: it keeps one day&rsquo;s statistics in place of its husks.</td></tr>
+              <tr><td><code>lateArrivalGraceHours</code></td><td>number, default 48</td><td>How long a day stays open for late records before it can be sealed.</td></tr>
+              <tr><td><code>pins</code></td><td>object</td><td>Records to leave alone, such as a baseline you replay against.</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <p>
+          To undo an archive, send <code>{ "sealId": "...", "approverId": "..." }</code> to <code>/lens/retention/unseal</code>.
+        </p>
 
         <h2 id="reading-the-output">Reading the output</h2>
 
@@ -207,12 +243,35 @@
           A policy is a standing disposition the operator approved. The lens never adopts one: the <code>store-capacity</code> finding recommends a preset and stops there. Under <code>schedule: manual</code> nothing runs on its own; under <code>schedule: auto</code> each nightly run remains that same approved disposition, and each one mints a seal and a spine entry.
         </p>
 
+        <h3 id="presets">Presets</h3>
+
+        <div class="guide-table-wrap">
+          <table class="guide-table">
+            <thead><tr><th>Preset</th><th>Payload is archived after</th><th>Runs</th></tr></thead>
+            <tbody>
+              <tr><td><code>none</code> (default)</td><td>Never</td><td>Nothing runs</td></tr>
+              <tr><td><code>conservative</code></td><td>90 days</td><td>When you run it</td></tr>
+              <tr><td><code>standard</code></td><td>30 days</td><td>Every night</td></tr>
+              <tr><td><code>aggressive</code></td><td>7 days</td><td>Every night</td></tr>
+              <tr><td><code>custom</code></td><td>You choose</td><td>You choose</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <p>
+          The named presets archive; none of them deletes. A policy with any other combination, including delete mode, is <code>custom</code>.
+        </p>
+
+        <p>
+          The policy also holds <code>readWindowDays</code>, 30 by default. Reads such as emission and verdict reliability look back that far when you give no <code>since</code>, and the reply says so in <code>readWindow</code>. If a read looks short of history, check this first.
+        </p>
+
         <div class="guide-table-wrap">
           <table class="guide-table">
             <thead><tr><th>Method &amp; path</th><th>Purpose</th></tr></thead>
             <tbody>
               <tr><td><code>GET /lens/retention/policy</code></td><td>The policy in force, its <code>source</code> (<code>operator</code>, <code>file</code> or <code>default</code>), the operator record, whether <code>PUT</code> is available here, and whether a file seed is being ignored.</td></tr>
-              <tr><td><code>PUT /lens/retention/policy</code></td><td>Replace it. Approver-gated, compare-and-swap on <code>basePolicyId</code>, and a delete-mode policy needs an explicit acknowledgement. Appends to the durable history, then mints the audit record. <code>501</code> without a policy store.</td></tr>
+              <tr><td><code>PUT /lens/retention/policy</code></td><td>Replace it. Approver-gated, Body: <code>{ policy, approverId, basePolicyId, acknowledgeIrreversible?, note? }</code>. <code>basePolicyId</code> is the policy you reviewed, or <code>null</code> if it was the default; a change since then is a <code>409</code>. Delete mode needs <code>acknowledgeIrreversible: true</code>. Appends to the durable history, then mints the audit record. <code>501</code> without a policy store.</td></tr>
               <tr><td><code>GET /lens/retention/policy/history</code></td><td>Every operator policy, oldest first.</td></tr>
               <tr><td><code>GET /lens/retention/schedule</code></td><td>The schedule and the auto-run log. Reports <code>supported: false</code> where it cannot run.</td></tr>
               <tr><td><code>GET /lens/retention/compaction</code></td><td>Status: tiers, seals, chain head, any interrupted operation. <code>?verify=true</code> re-reads every segment and checks the chain.</td></tr>
@@ -229,7 +288,7 @@
         <h2 id="archive-rehydrate-and-erasure">Archive, rehydrate and erasure</h2>
 
         <p>
-          Sealed segments can be mounted back for reading, and data can be removed on request. Every write here is approver-gated, because the lens rehydrates and erases on no one's initiative but the operator's.
+          Sealed segments can be mounted back for reading, and data can be removed on request. Mounting and erasing are approver-gated, because the lens does neither on anyone's initiative but the operator's. To delete one person's or one conversation's data, follow the steps in <a href="./running-the-lens">Running the lens</a>. Read the plan with care: an erased record cannot be erased a second time.
         </p>
 
         <div class="guide-table-wrap">
@@ -237,8 +296,8 @@
             <thead><tr><th>Method &amp; path</th><th>Purpose</th></tr></thead>
             <tbody>
               <tr><td><code>GET /lens/archive/overlays</code></td><td>The mounted rehydrate overlays. Also reported on health.</td></tr>
-              <tr><td><code>POST /lens/archive/rehydrate</code></td><td>Mount archive segments as a read-only overlay with a TTL, selected by <code>segmentIds</code>, <code>window</code> or <code>decompositionEventId</code>. Verifies the chain and footer digests and decrypts where needed. Nothing is appended.</td></tr>
-              <tr><td><code>POST /lens/archive/unmount</code></td><td>End an overlay before its TTL.</td></tr>
+              <tr><td><code>POST /lens/archive/rehydrate</code></td><td>Filesystem store only. Mount archive segments as a read-only overlay with a TTL, selected by <code>segmentIds</code>, <code>window</code> or <code>decompositionEventId</code>. Verifies the chain and footer digests and decrypts where needed. Nothing is appended.</td></tr>
+              <tr><td><code>POST /lens/archive/unmount</code></td><td>Filesystem store only. End an overlay before its TTL.</td></tr>
               <tr><td><code>POST /lens/archive/erase/plan</code></td><td>A dry run of a right-to-delete erasure: the members by tier, the seals it re-segments, the segments it shreds, the frozen windows it touches, what is removed and what survives. Writes nothing.</td></tr>
               <tr><td><code>POST /lens/archive/erase</code></td><td>Execute a reviewed plan. Approver-gated and requires <code>acknowledgeIrreversible: true</code>; the server re-plans and refuses a plan that has moved.</td></tr>
             </tbody>
@@ -246,7 +305,7 @@
         </div>
 
         <p>
-          An overlay is read-only and expires. Rehydrating does not reverse a compaction: it makes a sealed span readable for as long as the TTL lasts, and appends nothing. A backend without the archive surface answers the read with <code>{ supported: false, reason }</code> and every write with <code>501</code>, rather than an empty success.
+          An overlay is read-only and expires. Rehydrating does not reverse a compaction: it makes a sealed span readable for as long as the TTL lasts, and appends nothing. Postgres and Firestore cannot mount an overlay: the read answers <code>{ supported: false, reason }</code>, and rehydrate and unmount answer <code>501</code>. Unseal the day there instead. Erasing works on all three.
         </p>
 
         <h2 id="reference">Reference</h2>

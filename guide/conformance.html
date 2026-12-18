@@ -97,6 +97,7 @@
         <li><span class="s-num">25</span><a href="./outcome-delivery" class="s-ttl">Outcome delivery</a></li>
         <li><span class="s-num">26</span><a href="./compaction" class="s-ttl">Compaction &amp; husking</a></li>
         <li><span class="s-num">27</span><a href="./dashboard" class="s-ttl">The dashboard</a></li>
+        <li><span class="s-num">28</span><a href="./running-the-lens" class="s-ttl">Running the lens</a></li>
       </ol>
     </aside>
 
@@ -134,8 +135,8 @@
             <thead><tr><th>Label</th><th>Meaning</th></tr></thead>
             <tbody>
               <tr><td><code>trace-enforceable</code></td><td>The rule maps to a deterministic check on the captured trace: tool invocation, marker presence, output field.</td></tr>
-              <tr><td><code>judge-required</code></td><td>The rule can only be evaluated by a graded judgment call: an LLM judge running against the event.</td></tr>
-              <tr><td><code>unenforceable</code></td><td>The rule is worth stating but can't be mechanically checked at all (e.g. "be polite"). Recorded for completeness; produces no assertion.</td></tr>
+              <tr><td><code>judge-required</code></td><td>The rule can only be settled by a graded judgment. The check reports <code>requires-judge</code>; you run the judge.</td></tr>
+              <tr><td><code>unenforceable</code></td><td>The rule is worth stating but can't be mechanically checked at all (e.g. "be polite"). Returned for completeness, with no assertion.</td></tr>
             </tbody>
           </table>
         </div>
@@ -160,8 +161,11 @@ Content-Type: application/json
 
 {
   "surfaceId": "classify-intent",
-  "tools": [ /* tool declarations */ ],
-  "rules": [
+  "tools": [
+    { "name": "refund_lookup", "description": "Find refunds on an account." }
+  ],
+  "availableColumns": ["tool_invocations", "request_kind", "quotes_amount"],
+  "proseRules": [
     "If the user asks for a refund, invoke the refund_lookup tool before responding.",
     "Never quote a specific dollar amount unless refund_lookup returned one.",
     "Be polite."
@@ -169,13 +173,17 @@ Content-Type: application/json
 }</code></pre>
 
         <p>
-          The response gives you the candidates, a coverage summary (e.g. "2 of 3 rules mechanically enforceable"), and a needs-repair list for rules the derive step could not fully formalize.
+          The response gives you the candidates, a coverage summary, and a needs-repair list for rules the derive step could not fully formalize. <code>availableColumns</code> names the substrate columns your agent emits, so the proposed checks use columns that exist. <code>agentLoopShape</code> (<code>agentic-loop</code>, <code>single-turn</code> or <code>text-only</code>) is optional.
+        </p>
+
+        <p>
+          Each candidate wraps its <code>fixture</code> with a <code>confidence</code>, a <code>needsReview</code> flag and sometimes a <code>reviewNote</code>. Deriving makes a model call. If <code>readBy</code> starts with <code>stub:</code>, no model was available and you got the basic reading only.
         </p>
 
         <h3 id="2-review-and-approve">2. Review and approve</h3>
 
         <p>
-          Each candidate is a JSON fixture describing an assertion (or a set of assertions, guarded by a <code>when</code> predicate). Review the derived shape, edit if needed, and submit each approved fixture with an <code>approverId</code>.
+          Each fixture describes one assertion, with an optional <code>when</code> guard that says which events it applies to. Review the derived shape, edit if needed, and submit each approved fixture with an <code>approverId</code>.
         </p>
 
         <pre><code>POST /lens/conformance/fixtures
@@ -188,12 +196,13 @@ Content-Type: application/json
   "fixture": {
     "fixtureId": "refund-requires-lookup",
     "ruleId": "billing-triage-refund-flow-01",
-    "ruleSource": "Refund rules v3",
+    "ruleSource": "operator",
     "description": "If the user asks for a refund, refund_lookup must be invoked before responding.",
     "enforceability": "trace-enforceable",
-    "appliesTo": { "surfaceId": "classify-intent" },
-    "when": [{ "kind": "marker-contains", "column": "user_message", "value": "refund" }],
-    "assertion": { "kind": "marker-contains", "column": "tool_invocations", "value": "refund_lookup" }
+    "appliesTo": ["classify-intent"],
+    "when": [{ "column": "request_kind", "equals": "refund" }],
+    "assertion": { "kind": "marker-contains", "column": "tool_invocations", "value": "refund_lookup" },
+    "requiredMarkers": ["tool_invocations"]
   }
 }</code></pre>
 
@@ -206,7 +215,7 @@ Content-Type: application/json
 
         <h3 id="3-run-a-check">3. Run a check</h3>
 
-        <p>Point the checker at either an inline fixture or a stored one, plus a window and a surface filter.</p>
+        <p>Point the checker at either an inline fixture or a stored one, plus a window. One call runs one fixture. Always pass <code>since</code>: the check reads the oldest records first and stops at <code>limit</code>, so without it a busy surface is checked on its oldest records.</p>
 
         <pre><code>POST /lens/conformance/check
 x-holonograph-run-mode: production
@@ -219,7 +228,7 @@ Content-Type: application/json
   "until": "2026-07-05T00:00:00Z"
 }</code></pre>
 
-        <p>The response includes a top-level <code>verdict</code>, a per-event breakdown, the count of events checked, and the window actually used.</p>
+        <p>The response gives one <code>verdict</code>, how many events passed and failed, and the ids of events that broke the rule in <code>violationEventIds</code> (up to 50).</p>
 
         <h2 id="reading-the-output">Reading the output</h2>
 
@@ -237,11 +246,11 @@ Content-Type: application/json
             <tbody>
               <tr><td><code>marker-contains</code></td><td><code>{ column, value }</code></td><td>A delimited-list substrate column contains <code>value</code> as one of its comma-separated members. The consumer-neutral, trace-enforceable realization of "tool X was invoked" when the consumer captures invocations in a column.</td></tr>
               <tr><td><code>marker-not-contains</code></td><td><code>{ column, value }</code></td><td>The delimited-list column does NOT contain <code>value</code>. Used for forbidden members.</td></tr>
-              <tr><td><code>marker-present</code></td><td><code>{ column, equals? }</code></td><td>A named substrate column is present on the event. Optionally, its value equals a fixed string.</td></tr>
+              <tr><td><code>marker-present</code></td><td><code>{ column, equals? }</code></td><td>A named substrate column is present on the event. Optionally, its value equals a fixed string. If the column is missing the event is <code>unevaluable</code>, and not a failure.</td></tr>
               <tr><td><code>marker-absent</code></td><td><code>{ column }</code></td><td>A named substrate column is absent from the event.</td></tr>
               <tr><td><code>tool-invoked</code></td><td><code>{ toolName }</code></td><td>The named tool appears in the call trace. See the callout above: prefer <code>marker-contains</code> on a consumer-emitted column for tool-discipline enforcement.</td></tr>
               <tr><td><code>tool-not-invoked</code></td><td><code>{ toolName }</code></td><td>The named tool does NOT appear in the call trace. A forbidden path.</td></tr>
-              <tr><td><code>judge</code></td><td><code>{ prompt }</code></td><td>An LLM judge is invoked with the given prompt and returns a pass/fail verdict against the event.</td></tr>
+              <tr><td><code>judge</code></td><td><code>{ prompt }</code></td><td>Never, by itself. The check calls no model: it answers <code>requires-judge</code>, and you run a judge with the given prompt.</td></tr>
             </tbody>
           </table>
         </div>
@@ -249,36 +258,42 @@ Content-Type: application/json
         <h3 id="guarded-assertions">Guarded assertions</h3>
 
         <p>
-          A fixture can carry a <code>when</code> predicate that decides whether the assertions apply to a given event. The predicate uses the same assertion kinds as the assertions themselves. If <code>when</code> is absent, the assertions apply to every event in the window.
+          A fixture can carry a <code>when</code> list that decides whether its assertion applies to a given event. Each entry names a <code>column</code> and exactly one of <code>equals</code>, <code>oneOf</code> or <code>present</code>, and all entries have to hold. If <code>when</code> is absent, the assertion applies to every event in the window.
         </p>
 
         <pre><code>{
   "fixtureId": "no-dollar-figures-without-lookup",
-  "when": [{ "kind": "marker-not-contains", "column": "tool_invocations", "value": "refund_lookup" }],
-  "assertion": { "kind": "marker-not-contains", "column": "response_text", "value": "$" }
+  "ruleId": "billing-triage-refund-flow-02",
+  "ruleSource": "operator",
+  "description": "Never quote a dollar amount unless refund_lookup was invoked.",
+  "enforceability": "trace-enforceable",
+  "when": [{ "column": "quotes_amount", "equals": "yes" }],
+  "assertion": { "kind": "marker-contains", "column": "tool_invocations", "value": "refund_lookup" }
 }</code></pre>
 
-        <p>An event that fails the <code>when</code> predicate returns <code>not-applicable</code> for this fixture instead of pass/fail.</p>
+        <p>Here the agent emits <code>quotes_amount</code> itself, after looking at its own reply. The contains checks compare whole members of a comma-separated list. They do not search inside text, so looking for <code>$</code> would never match <code>$12</code>.</p>
+
+        <p>An event that does not meet <code>when</code> is <code>not-applicable</code> for this fixture. If an <code>equals</code> or <code>oneOf</code> column is missing from the event, the event is <code>unevaluable</code>: the lens cannot tell whether the rule applied.</p>
 
         <h3 id="verdict-precedence">Verdict precedence</h3>
 
         <p>
-          When multiple assertions run against one event, the overall event verdict is the strongest of the individual assertion verdicts, in this order:
+          The check's verdict is the strongest result across the events it read, in this order:
         </p>
 
         <ol>
-          <li><code>fail</code>: one assertion definitively failed.</li>
-          <li><code>pass</code>: at least one assertion passed and none failed.</li>
-          <li><code>requires-judge</code>: a <code>judge</code> assertion needs to be run before the verdict is complete.</li>
-          <li><code>unevaluable</code>: the event was missing the shape needed to run the assertion at all.</li>
-          <li><code>not-applicable</code>: the <code>when</code> guard filtered this event out.</li>
+          <li><code>fail</code>: at least one event broke the rule.</li>
+          <li><code>pass</code>: at least one event passed and none failed.</li>
+          <li><code>requires-judge</code>: the fixture's assertion is a <code>judge</code>, and you have to run it.</li>
+          <li><code>unevaluable</code>: the events were missing what the check needs.</li>
+          <li><code>not-applicable</code>: the <code>when</code> guard filtered every event out.</li>
         </ol>
 
-        <p>The check's top-level verdict is the strongest across events, using the same precedence.</p>
+        <p>A <code>pass</code> can rest on one event. Read <code>evaluatedCount</code> next to it before you trust it.</p>
 
         <h3 id="coverage-report">Coverage report</h3>
 
-        <p>The derive response's coverage summary is the honest headline: <em>K of N rules are mechanically enforceable</em>. It's the number to track over time. As your rules mature and the derive step's classifier improves, the ratio should climb. What it can't yet cover ends up in the needs-repair panel.</p>
+        <p>The derive response's coverage summary is the honest headline: <em><code>traceEnforceable</code> of <code>totalRulesConsidered</code> rules are mechanically enforceable</em>. It also counts <code>judgeRequired</code> and <code>unenforceable</code> rules, and lists in <code>requiredMarkers</code> the columns your agent has to emit for the checks to run. It's the number to track over time. As your rules mature and the derive step's classifier improves, the ratio should climb. What it can't yet cover ends up in the needs-repair panel.</p>
 
         <h3 id="needs-repair-panel">Needs-repair panel</h3>
 
@@ -295,8 +310,8 @@ Content-Type: application/json
             <thead><tr><th>Method &amp; path</th><th>Purpose</th></tr></thead>
             <tbody>
               <tr><td><code>POST /lens/conformance/derive</code></td><td>Propose candidate fixtures from a capability surface.</td></tr>
-              <tr><td><code>POST /lens/conformance/fixtures</code></td><td>Approve a fixture (name an <code>approverId</code>).</td></tr>
-              <tr><td><code>POST /lens/conformance/check</code></td><td>Run one or more fixtures against events in a window.</td></tr>
+              <tr><td><code>POST /lens/conformance/fixtures</code></td><td>Approve a fixture (name an <code>approverId</code>). With per-person tokens it has to match the token.</td></tr>
+              <tr><td><code>POST /lens/conformance/check</code></td><td>Run one fixture against events in a window.</td></tr>
             </tbody>
           </table>
         </div>
@@ -307,12 +322,12 @@ Content-Type: application/json
           <table class="guide-table">
             <thead><tr><th>Field</th><th>Shape</th><th>Notes</th></tr></thead>
             <tbody>
-              <tr><td><code>surfaceId</code></td><td>string</td><td>Echo of the surface.</td></tr>
-              <tr><td><code>candidates[]</code></td><td>array</td><td>Proposed fixtures, one per rule that could be formalized.</td></tr>
-              <tr><td><code>coverage</code></td><td>object</td><td>"K of N rules mechanically enforceable" summary.</td></tr>
-              <tr><td><code>needsRepair[]</code></td><td>array</td><td>Rules the derive step could not formalize.</td></tr>
-              <tr><td><code>droppedCount</code></td><td>number</td><td>Count of rules discarded outright (empty, duplicate, or unenforceable in a way the format can't record).</td></tr>
-              <tr><td><code>readBy</code></td><td>string</td><td>The identifier of the derive-step version that produced this output.</td></tr>
+              <tr><td><code>surfaceId</code></td><td>string or null</td><td>Echo of the surface, when you sent one.</td></tr>
+              <tr><td><code>candidates[]</code></td><td>array</td><td>Proposed fixtures. Rules that cannot be enforced are included, without an assertion.</td></tr>
+              <tr><td><code>coverage</code></td><td>object</td><td><code>totalRulesConsidered</code>, <code>traceEnforceable</code>, <code>judgeRequired</code>, <code>unenforceable</code>, <code>requiredMarkers</code>.</td></tr>
+              <tr><td><code>needsRepair[]</code></td><td>array</td><td>Rules the derive step could not formalize, each with a <code>reason</code>.</td></tr>
+              <tr><td><code>droppedCount</code></td><td>number</td><td>How many entries are in <code>needsRepair</code>. Nothing is discarded silently.</td></tr>
+              <tr><td><code>readBy</code></td><td>string</td><td>What produced this output. Starts with <code>stub:</code> when no model was available.</td></tr>
               <tr><td><code>clerkResponseIssue</code></td><td>object (opt)</td><td>Present when the derive step's own output had a shape problem worth surfacing.</td></tr>
             </tbody>
           </table>
@@ -326,14 +341,17 @@ Content-Type: application/json
             <tbody>
               <tr><td><code>fixture</code></td><td>object (opt)</td><td>Inline fixture. One of <code>fixture</code> or <code>fixtureId</code> is required.</td></tr>
               <tr><td><code>fixtureId</code></td><td>string (opt)</td><td>Stored fixture to run.</td></tr>
-              <tr><td><code>surfaceId</code></td><td>string (opt)</td><td>Restrict the check to one surface.</td></tr>
-              <tr><td><code>provenance</code></td><td>enum (opt)</td><td>Default <code>all</code>. Same values as <a href="./snapshot">GET /lens/events</a>.</td></tr>
+              <tr><td><code>surfaceId</code></td><td>string (opt)</td><td>Check this surface. It replaces the fixture's own <code>appliesTo</code>.</td></tr>
+              <tr><td><code>provenance</code></td><td>enum (opt)</td><td><code>all</code> (default), <code>production-state</code> or <code>exploratory-state</code>. Any other value is read as <code>all</code>.</td></tr>
               <tr><td><code>since</code>, <code>until</code></td><td>ISO 8601 (opt)</td><td>Window bounds.</td></tr>
-              <tr><td><code>limit</code></td><td>number (opt)</td><td>Cap on events considered. Default 1000.</td></tr>
+              <tr><td><code>limit</code></td><td>number (opt)</td><td>Cap on events read per surface, oldest first. Default 1000.</td></tr>
               <tr><td><code>verdict</code></td><td>enum</td><td>Top-level: <code>pass</code>, <code>fail</code>, <code>requires-judge</code>, <code>unevaluable</code>, <code>not-applicable</code>.</td></tr>
-              <tr><td><code>verdictDetails[]</code></td><td>array</td><td>Per-event breakdown.</td></tr>
-              <tr><td><code>checkedEventCount</code></td><td>number</td><td>How many events were actually evaluated.</td></tr>
-              <tr><td><code>window</code></td><td>object</td><td>The actual window used (may differ from request when bounds were open).</td></tr>
+              <tr><td><code>evaluatedCount</code>, <code>passCount</code>, <code>failCount</code></td><td>number</td><td>How many events reached a pass or fail, and how they split.</td></tr>
+              <tr><td><code>guardActiveCount</code>, <code>guardNotApplicableCount</code>, <code>guardUnevaluableCount</code></td><td>number</td><td>How the <code>when</code> guard sorted the events.</td></tr>
+              <tr><td><code>assertionUnevaluableCount</code>, <code>requiresJudgeCount</code></td><td>number</td><td>Events the assertion could not settle.</td></tr>
+              <tr><td><code>violationEventIds[]</code></td><td>array</td><td>Events that broke the rule, up to 50.</td></tr>
+              <tr><td><code>checkedEventCount</code></td><td>number</td><td>How many events were read. Compare it with <code>evaluatedCount</code>.</td></tr>
+              <tr><td><code>window</code></td><td>object</td><td>The bounds you sent.</td></tr>
             </tbody>
           </table>
         </div>
