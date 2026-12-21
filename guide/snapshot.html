@@ -206,7 +206,7 @@ Content-Type: application/json
 
         <ul>
           <li><code>eventId</code> is yours to mint and the write is idempotent on it. Re-posting the same id is a no-op, which is what makes a backfill safely restartable.</li>
-          <li><code>lensVersion</code> appears twice, at the top level and inside the substrate, and a placeholder is rejected. Use the <code>versionId</code> from <code>GET /holonograph/contract</code>. Do not use <code>GET /lens/version</code> for this: unless the deployment sets a version of its own, it returns a placeholder that ingest refuses. <code>'unknown'</code> is refused too.</li>
+          <li><code>lensVersion</code> appears twice, at the top level and inside the substrate, and the lens does not check that the version exists, so a made-up one is stored as it is. Use the <code>versionId</code> from <code>GET /holonograph/contract</code>. Do not use <code>GET /lens/version</code> for this: unless the deployment sets a version of its own, it returns <code>aperture-binary-v1</code>. That name and <code>unknown</code> are the only two the lens refuses.</li>
           <li>Operator columns live under <code>substrate.columns</code>. The substrate's own fields (<code>lightSourceIdentifier</code>, <code>runMode</code>, <code>provenance</code>) are apparatus-owned and sit alongside, not inside.</li>
           <li><code>surface.fixtureId</code> is required on the raw event even though the SDK's <code>reportOutcome</code> treats it as optional. The SDK supplies one; a hand-built event has to name it.</li>
         </ul>

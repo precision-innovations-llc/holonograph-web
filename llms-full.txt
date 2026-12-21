@@ -816,7 +816,7 @@ Content-Type: application/json
 
           - `eventId` is yours to mint and the write is idempotent on it. Re-posting the same id is a no-op, which is what makes a backfill safely restartable.
 
-          - `lensVersion` appears twice, at the top level and inside the substrate, and a placeholder is rejected. Use the `versionId` from `GET /holonograph/contract`. Do not use `GET /lens/version` for this: unless the deployment sets a version of its own, it returns a placeholder that ingest refuses. `'unknown'` is refused too.
+          - `lensVersion` appears twice, at the top level and inside the substrate, and the lens does not check that the version exists, so a made-up one is stored as it is. Use the `versionId` from `GET /holonograph/contract`. Do not use `GET /lens/version` for this: unless the deployment sets a version of its own, it returns `aperture-binary-v1`. That name and `unknown` are the only two the lens refuses.
 
           - Operator columns live under `substrate.columns`. The substrate's own fields (`lightSourceIdentifier`, `runMode`, `provenance`) are apparatus-owned and sit alongside, not inside.
 
@@ -1193,11 +1193,12 @@ import { HolonographClient } from "@holonograph/client";
 const endpoint = "http://127.0.0.1:8787";
 const token = process.env.HOLONOGRAPH_TOKEN;
 
-// The lens version in force. A placeholder is refused when you report an outcome.
+// The lens version in force, so every record names the contract it ran under.
 const contract = await fetch(`${endpoint}/holonograph/contract`, {
   headers: { authorization: `Bearer ${token}`, "x-holonograph-run-mode": "production" }
 }).then((r) => r.json());
 const lensVersion = contract.versionId;
+if (!lensVersion) throw new Error("No lens version. Register a contract first.");
 
 const client = new HolonographClient({
   endpoint,
@@ -1216,7 +1217,7 @@ const client = new HolonographClient({
 });
 ```
 
-        The version changes when the contract does. Read it again and construct a new client after you register a new contract.
+        A new lens has no version until you [register a contract](./surface-contracts), which takes the operator's token. The version changes when the contract does. Read it again and construct a new client after you register a new contract.
 
 ### Constructor options
 
@@ -1228,7 +1229,7 @@ Option	Shape	Notes
 
 `runMode`	enum (opt)	One of the canonical modes (`production`, `test`, `eval`, `replay`, `local_dev`). Sent as `x-holonograph-run-mode` on every request. Can be resolved per-call at request time; see [Run modes](./run-modes).
 
-`lensVersion`	string	Identifier of the lens configuration this client should call under. Pinned into every evaluation event this client produces. Use the `versionId` from `GET /holonograph/contract`.
+`lensVersion`	string	Identifier of the lens configuration this client should call under. Pinned into every evaluation event this client produces. Use the `versionId` from `GET /holonograph/contract`. Do not make one up: the lens accepts it, and your records then belong to a version that does not exist.
 
 `substrate`	object	The `SubstrateSnapshot` attached to every event. The fields are below.
 
@@ -1242,9 +1243,15 @@ Option	Shape	Notes
 
 `callSiteSkipFrames`	number (opt)	How many wrapper functions to skip when finding that line. Default 0.
 
+`dispatchTimeoutMs`	number (opt)	Longest wait for a model call, including any gate retries. Default 300000.
+
+`timeoutMs`	number (opt)	Longest wait for any other request. Default 10000.
+
+`onCoverageDivergence`	enum (opt)	Whether to log a line when the columns you send differ from the ones your contract declares: `warn` (default) or `ignore`. Checked once per client, in `sync` mode only.
+
 `fetch`	function (opt)	A `fetch` of your own, for tests or an unusual runtime.
 
-        A model call times out after 300 seconds and any other request after 10.
+        The two timeouts and `onCoverageDivergence` work in client 0.29.1, but its types do not list them yet.
 
 ### The substrate object
 

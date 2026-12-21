@@ -133,11 +133,12 @@ yarn add @holonograph/client</code></pre>
 const endpoint = "http://127.0.0.1:8787";
 const token = process.env.HOLONOGRAPH_TOKEN;
 
-// The lens version in force. A placeholder is refused when you report an outcome.
+// The lens version in force, so every record names the contract it ran under.
 const contract = await fetch(`${endpoint}/holonograph/contract`, {
   headers: { authorization: `Bearer ${token}`, "x-holonograph-run-mode": "production" }
 }).then((r) =&gt; r.json());
 const lensVersion = contract.versionId;
+if (!lensVersion) throw new Error("No lens version. Register a contract first.");
 
 const client = new HolonographClient({
   endpoint,
@@ -156,7 +157,7 @@ const client = new HolonographClient({
 });</code></pre>
 
         <p>
-          The version changes when the contract does. Read it again and construct a new client after you register a new contract.
+          A new lens has no version until you <a href="./surface-contracts">register a contract</a>, which takes the operator's token. The version changes when the contract does. Read it again and construct a new client after you register a new contract.
         </p>
 
         <h3 id="constructor-options">Constructor options</h3>
@@ -168,20 +169,23 @@ const client = new HolonographClient({
               <tr><td><code>endpoint</code></td><td>string</td><td>URL where your running Holonograph lens is reachable. The server listens on port 8787 unless <code>APERTURE_PORT</code> says otherwise.</td></tr>
               <tr><td><code>token</code></td><td>string (opt)</td><td>Bearer token, when the lens requires one. Give an agent its own limited token: it can make calls, report outcomes and read the contract, and nothing else, so <code>contract.register</code> and reading events answer <code>403</code>. See <a href="./running-the-lens">Running the lens</a>.</td></tr>
               <tr><td><code>runMode</code></td><td>enum (opt)</td><td>One of the canonical modes (<code>production</code>, <code>test</code>, <code>eval</code>, <code>replay</code>, <code>local_dev</code>). Sent as <code>x-holonograph-run-mode</code> on every request. Can be resolved per-call at request time; see <a href="./run-modes">Run modes</a>.</td></tr>
-              <tr><td><code>lensVersion</code></td><td>string</td><td>Identifier of the lens configuration this client should call under. Pinned into every evaluation event this client produces. Use the <code>versionId</code> from <code>GET /holonograph/contract</code>.</td></tr>
+              <tr><td><code>lensVersion</code></td><td>string</td><td>Identifier of the lens configuration this client should call under. Pinned into every evaluation event this client produces. Use the <code>versionId</code> from <code>GET /holonograph/contract</code>. Do not make one up: the lens accepts it, and your records then belong to a version that does not exist.</td></tr>
               <tr><td><code>substrate</code></td><td>object</td><td>The <code>SubstrateSnapshot</code> attached to every event. The fields are below.</td></tr>
               <tr><td><code>emit</code></td><td>object (opt)</td><td>Delivery mode + buffering configuration for evaluation events. Four modes (<code>sync</code>, <code>buffered</code>, <code>otlp</code>, <code>dual</code>) trade caller latency against throughput and export path. Defaults to <code>{ mode: "sync" }</code>. See <a href="#delivery-modes">Delivery modes</a> below.</td></tr>
               <tr><td><code>captureRawRequest</code></td><td>boolean (opt)</td><td>Store the request, which is your prompt, with each record. Default <code>false</code>, so prompts are not kept. Fixtures made from a record, live multiplex runs and the reads that compare a judge with its prompt all need it.</td></tr>
               <tr><td><code>onUnknownColumn</code></td><td>enum (opt)</td><td>What to do with a column the contract does not declare: <code>warn</code> (default, still sent), <code>throw</code>, or <code>ignore</code>.</td></tr>
               <tr><td><code>captureCallSite</code></td><td>boolean (opt)</td><td>Record which line of your code made each call. Default <code>true</code>. Set <code>false</code> to keep source paths out of the record.</td></tr>
               <tr><td><code>callSiteSkipFrames</code></td><td>number (opt)</td><td>How many wrapper functions to skip when finding that line. Default 0.</td></tr>
+              <tr><td><code>dispatchTimeoutMs</code></td><td>number (opt)</td><td>Longest wait for a model call, including any gate retries. Default 300000.</td></tr>
+              <tr><td><code>timeoutMs</code></td><td>number (opt)</td><td>Longest wait for any other request. Default 10000.</td></tr>
+              <tr><td><code>onCoverageDivergence</code></td><td>enum (opt)</td><td>Whether to log a line when the columns you send differ from the ones your contract declares: <code>warn</code> (default) or <code>ignore</code>. Checked once per client, in <code>sync</code> mode only.</td></tr>
               <tr><td><code>fetch</code></td><td>function (opt)</td><td>A <code>fetch</code> of your own, for tests or an unusual runtime.</td></tr>
             </tbody>
           </table>
         </div>
 
         <p>
-          A model call times out after 300 seconds and any other request after 10.
+          The two timeouts and <code>onCoverageDivergence</code> work in client 0.29.1, but its types do not list them yet.
         </p>
 
         <h3 id="the-substrate-object">The <code>substrate</code> object</h3>
