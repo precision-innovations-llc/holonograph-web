@@ -7,7 +7,7 @@
 <title>The Guide Mark II · Holonograph</title>
 <meta name="description" content="The complete Holonograph guide, every chapter in a single scrolling page, in five parts. One URL for offline reading, LLM ingestion, and full-text search across the whole methodology." />
 <meta name="discloses" content="capability-only" />
-<meta name="reflects-version" content="v0.52.2" />
+<meta name="reflects-version" content="v0.52.3" />
 <meta name="reflects-client-version" content="0.29.0" />
 <meta name="status" content="live" />
 <meta name="sign-off-required" content="false" />
@@ -102,7 +102,7 @@
 
         <p class="guide-eyebrow">The Guide · one-page view</p>
         <h1 class="guide-h1">The Guide Mark II</h1>
-        <p class="guide-meta">Reflects Holonograph v0.52.2 <span class="dot">·</span> <code>@holonograph/client</code> 0.29.0 <span class="dot">·</span> all 28 chapters in 6 parts, one URL</p>
+        <p class="guide-meta">Reflects Holonograph v0.52.3 <span class="dot">·</span> <code>@holonograph/client</code> 0.29.0 <span class="dot">·</span> all 28 chapters in 6 parts, one URL</p>
 
         <p class="guide-lede">
           This page is the entire Holonograph guide in a single scrolling document. Every chapter that lives at its own permalink is included here in full, in reading order, without the per-page prev/next chrome. Use the sidebar to jump to a chapter, or read straight through.
@@ -936,7 +936,7 @@ x-holonograph-run-mode: production</code></pre>
 ]</code></pre>
 
         <p>
-          <code>identifier</code> needs lens 0.52.2 or later. An older lens refuses the whole contract, so update the lens before you register one that uses it. An identifier column is expected on every record, like the others. If only some records have one, add <code>"emissionExpectation": "conditional"</code>.
+          <code>identifier</code> needs lens 0.52.3 or later. An older lens refuses the whole contract, so update the lens before you register one that uses it. An identifier column is expected on every record, like the others. If only some records have one, add <code>"emissionExpectation": "conditional"</code>.
         </p>
 
         <h5 id="column-status">Column <code>status</code></h5>
@@ -1505,7 +1505,7 @@ const eventId = await handle.reportOutcome({
 
         <div class="guide-callout">
           <span class="callout-label">What this read gives you</span>
-          The reliability corpus also lists an entry named <code>saturating-anchor-regime</code>. In 0.52.2 this read never fills it in, so it always says <code>not-applicable</code>. Do not take that as a clean result; use the audit above.
+          The reliability corpus also lists an entry named <code>saturating-anchor-regime</code>. In 0.52.3 this read never fills it in, so it always says <code>not-applicable</code>. Do not take that as a clean result; use the audit above.
         </div>
 
         <h5 id="multiplex-grade-the-observers">Multiplex: grade the observers</h5>
@@ -1810,7 +1810,7 @@ try {
               <tr><td colspan="3"><strong>Catch-all</strong></td></tr>
               <tr><td><code>internal</code></td><td>500</td><td>An uncaught exception. Report it.</td></tr>
 
-              <tr><td colspan="3"><strong>Defined, but not returned in 0.52.2</strong></td></tr>
+              <tr><td colspan="3"><strong>Defined, but not returned in 0.52.3</strong></td></tr>
               <tr><td><code>unauthenticated</code>, <code>missing_runmode</code></td><td>401, 400</td><td>These two refusals arrive with their status and no <code>code</code>. See above.</td></tr>
               <tr><td><code>gate_blocked</code></td><td>200</td><td>A block is a normal <code>200</code> with <code>substituted: true</code> and the block in <code>gateOutcome.action</code>. See <a href="./judge-modes">Judge modes</a>.</td></tr>
               <tr><td><code>streaming_not_yet_implemented</code></td><td>501</td><td>A streaming request completes normally and sets <code>streamingDowngraded</code>.</td></tr>
@@ -1989,7 +1989,7 @@ const answer = result.content
               <tr><td><code>toolChoice</code></td><td>object (opt)</td><td><code>{ "type": "auto" }</code>, <code>"any"</code> or <code>"none"</code>, or <code>{ "type": "tool", "name": "..." }</code>.</td></tr>
               <tr><td><code>cacheControl</code></td><td><code>"on"</code> or <code>"off"</code> (opt)</td><td>Whether to use the vendor's prompt cache for this call.</td></tr>
               <tr><td><code>vendorOptions</code></td><td>object (opt)</td><td>Options only that vendor has. Each vendor has a list of allowed keys, and any other is a <code>400</code>.</td></tr>
-              <tr><td><code>stream</code></td><td>boolean (opt)</td><td>Accepted, but streaming is planned and not in 0.52.2. The call completes and sets <code>streamingDowngraded</code>.</td></tr>
+              <tr><td><code>stream</code></td><td>boolean (opt)</td><td>Accepted, but streaming is planned and not in 0.52.3. The call completes and sets <code>streamingDowngraded</code>.</td></tr>
               <tr><td><code>correlationId</code></td><td>string (opt)</td><td>Pre-existing correlation id to bind this call to a prior evaluation.</td></tr>
             </tbody>
           </table>
@@ -3413,10 +3413,9 @@ Content-Type: application/json
         </p>
 
         <p>
-          In release 0.52.2, <code>/lens/attribute</code> finds the same change but labels it
-          <code>substrate</code>. Go by the column name: a candidate whose <code>columnId</code> is
-          <code>light_source_served_model</code> is the vendor's change, whatever its label says. The same
-          goes for a column you declared with <code>control: "vendor"</code>.
+          <code>/lens/attribute</code> labels that change <code>light-source</code>, and does the same for any
+          column you declared with <code>control: "vendor"</code>. Before lens 0.52.3 it labelled both
+          <code>substrate</code>.
         </p>
 
         <h5 id="the-judge-has-the-same-two-sides">The judge has the same two sides</h5>
@@ -3431,9 +3430,9 @@ Content-Type: application/json
         <p>
           They are there only if you send them: <code>judgeIdentity</code> on the outcome, or
           <code>judge</code> on each dimension when several judges scored one event. Without them a change of
-          judge cannot be told from a change in your agent. This analysis reads only
-          <code>judgeIdentity</code>: a change recorded only in a dimension's <code>judge</code> is not listed
-          as a candidate here. When the judge call itself goes through the lens and can be matched to the answer it
+          judge cannot be told from a change in your agent. This analysis reads
+          both. For a change in a dimension's own <code>judge</code>, the candidate lists the dimensions in
+          <code>dimensionIds</code> (lens 0.52.3). When the judge call itself goes through the lens and can be matched to the answer it
           scored, the lens reads the judge's model, provider and key from that call instead of taking your word
           for them. See <a href="./judge-modes">Judge modes and reflection</a>.
         </p>
@@ -3478,7 +3477,7 @@ Content-Type: application/json
               <tr><td><code>surfaceId</code></td><td>string</td><td>Echo of the surface.</td></tr>
               <tr><td><code>eventCount</code></td><td>number</td><td>How many events were considered.</td></tr>
               <tr><td><code>changePoints[]</code></td><td>array</td><td>Timeline of change points; each has <code>changePoint</code>, <code>candidates[]</code>, <code>presentationMode</code> and <code>attributedToNoise</code>.</td></tr>
-              <tr><td><code>candidates[]</code></td><td>array</td><td>The columns that changed: <code>source</code> (<code>substrate</code>, <code>light-source</code>, <code>lens</code> or <code>judge</code>), <code>columnId</code>, <code>oldValue</code>, <code>newValue</code>, <code>confidence</code>, <code>presentationMode</code>.</td></tr>
+              <tr><td><code>candidates[]</code></td><td>array</td><td>The columns that changed: <code>source</code> (<code>substrate</code>, <code>light-source</code>, <code>lens</code> or <code>judge</code>), <code>columnId</code>, <code>oldValue</code>, <code>newValue</code>, <code>confidence</code>, <code>presentationMode</code>. A change in a dimension's own judge adds <code>dimensionIds</code>. Columns declared <code>semantic: "identifier"</code> are left out: they change on every record.</td></tr>
               <tr><td><code>bracketedWindows[]</code></td><td>array</td><td>Periods when the lens could not be reached. <code>null</code> when that could not be established.</td></tr>
               <tr><td><code>changePointTesting</code></td><td>object or null</td><td>The test settings used. <code>null</code> when nothing could be tested.</td></tr>
               <tr><td><code>buckets[]</code></td><td>array</td><td>The series that was tested: <code>at</code>, <code>n</code>, <code>passed</code>.</td></tr>
@@ -3658,7 +3657,7 @@ Content-Type: application/json
 
         <ul>
           <li>Columns whose lifecycle status is <code>forward-declared</code> or <code>deprecated</code>.</li>
-          <li>Columns declared with <code>semantic: "identifier"</code>. Use it for hashes, record ids and case numbers, where nearly every record has its own value. Such a column can look as if it explains everything while telling you nothing, so from lens 0.52.2 it is never tested.</li>
+          <li>Columns declared with <code>semantic: "identifier"</code>. Use it for hashes, record ids and case numbers, where nearly every record has its own value. Such a column can look as if it explains everything while telling you nothing, so from lens 0.52.3 it is never tested.</li>
         </ul>
 
         <p>
@@ -4724,7 +4723,7 @@ Content-Type: application/json
 
         <ul>
           <li><code>apparatus-reserved</code>: the lens owns the column.</li>
-          <li><code>declared-identifier</code>: you declared it with <code>semantic: "identifier"</code>. Do this for hashes, record ids and case numbers (lens 0.52.2).</li>
+          <li><code>declared-identifier</code>: you declared it with <code>semantic: "identifier"</code>. Do this for hashes, record ids and case numbers (lens 0.52.3).</li>
           <li><code>identifier-like</code>: you did not declare it, but nearly every record has its own value.</li>
         </ul>
 
@@ -4897,7 +4896,7 @@ Content-Type: application/json
 });</code></pre>
 
         <p>
-          Send which judge it was every time. Without it, a change of judge looks like a change in your agent. When one judge scored the event, send <code>judgeIdentity</code> as above. When several judges scored different dimensions, put the same fields in each dimension's <code>judge</code> instead. Variance readings use both forms. <a href="./drift-attribution">Drift attribution</a> sees only <code>judgeIdentity</code>.
+          Send which judge it was every time. Without it, a change of judge looks like a change in your agent. When one judge scored the event, send <code>judgeIdentity</code> as above. When several judges scored different dimensions, put the same fields in each dimension's <code>judge</code> instead. Variance readings and <a href="./drift-attribution">drift attribution</a> use both forms.
         </p>
 
         <div class="guide-table-wrap">
@@ -4971,7 +4970,7 @@ Content-Type: application/json
 <h4 id="why-reflection-is-gated">Why reflection is gated</h4>
 
         <div class="guide-callout">
-          <span class="callout-label">Planned. Not in 0.52.2.</span>
+          <span class="callout-label">Planned. Not in 0.52.3.</span>
           Holonograph does not certify, grant or revoke reflection yet. This section and the next three describe the design. What ships today is the gate's <code>failureAction: "retry"</code>, described in "Gate a dimension" above: it adds your fixed <code>augmentPrompt</code> and tries again, up to the cap. It works as soon as you configure it, with none of the checks below. The warning in this section applies to it now.
         </div>
 
@@ -5005,7 +5004,7 @@ Content-Type: application/json
         <h4 id="what-has-to-hold">What has to hold before a cell reflects</h4>
 
         <p>
-          <strong>Planned. Not in 0.52.2.</strong> Reflection will unlock for a <code>judge &times; rubric &times; facet &times; surface</code> cell when
+          <strong>Planned. Not in 0.52.3.</strong> Reflection will unlock for a <code>judge &times; rubric &times; facet &times; surface</code> cell when
           all of the following hold. The gate is dual: Holonograph will compute the statistical pass, then a
           human confirms. Until then this is a good list to check by hand before you turn on a retry.
         </p>
@@ -5024,7 +5023,7 @@ Content-Type: application/json
         <h4 id="what-reflection-does">What reflection does</h4>
 
         <p>
-          <strong>Planned. Not in 0.52.2.</strong> A failing response returns to the producer with the judge's grounded critique attached, and the
+          <strong>Planned. Not in 0.52.3.</strong> A failing response returns to the producer with the judge's grounded critique attached, and the
           producer retries, capped. The retry that ships today adds the fixed text you configured and does not
           pass on what the judge said. Reflection is the soft tier of the judge's authority over delivery: it
           can send the producer back, it cannot block. Blocking remains deterministic code in the gate, or
@@ -5035,7 +5034,7 @@ Content-Type: application/json
         <h4 id="revocation">Revocation</h4>
 
         <p>
-          <strong>Planned. Not in 0.52.2.</strong> The grant is revoked on any change to the identity it was computed on. A new judge model, a
+          <strong>Planned. Not in 0.52.3.</strong> The grant is revoked on any change to the identity it was computed on. A new judge model, a
           revised rubric, a changed context scope: the cell certifies again or it does not reflect. This is
           the authority machinery applied to the judge rather than to the producer, and it suspends the same
           way for the same reasons.
@@ -5088,7 +5087,7 @@ Content-Type: application/json
         </p>
 
         <p>
-          In release 0.52.2 the observing modes, the gate and its configured retry are built. Certified
+          In release 0.52.3 the observing modes, the gate and its configured retry are built. Certified
           reflection is planned.
         </p>
         </section>
@@ -5847,7 +5846,7 @@ Content-Type: application/json
               <tr><td><code>false-alarm</code></td><td>disposition</td><td>Adjudicated not real, with a reason. The reason decides whether it records a proposal.</td></tr>
               <tr><td><code>acknowledged</code></td><td>disposition</td><td>Real and accepted: a known blind spot the operator chooses to leave. Parked, not dismissed.</td></tr>
               <tr><td><code>untriaged</code></td><td>state only</td><td>No record yet.</td></tr>
-              <tr><td><code>resolved</code></td><td>state only</td><td>Reserved for a finding whose fix has been applied. Planned. Not in 0.52.2: nothing sets it yet, so close a fixed finding with <code>acknowledged</code>.</td></tr>
+              <tr><td><code>resolved</code></td><td>state only</td><td>Reserved for a finding whose fix has been applied. Planned. Not in 0.52.3: nothing sets it yet, so close a fixed finding with <code>acknowledged</code>.</td></tr>
             </tbody>
           </table>
         </div>
@@ -5869,7 +5868,7 @@ Content-Type: application/json
         <h5 id="what-a-confirmed-finding-mints">What a decision proposes</h5>
 
         <p>
-          A proposal names the change and the finding behind it. It carries no edit: the operator makes the change. It is kept on the triage record as <code>proposalRef</code>, which you read back in <code>latestTriage</code>. A list of pending proposals in Curate is planned. Not in 0.52.2.
+          A proposal names the change and the finding behind it. It carries no edit: the operator makes the change. It is kept on the triage record as <code>proposalRef</code>, which you read back in <code>latestTriage</code>. A list of pending proposals in Curate is planned. Not in 0.52.3.
         </p>
 
         <div class="guide-table-wrap">
@@ -6071,7 +6070,7 @@ Content-Type: application/json
         </p>
 
         <p>
-          Each dependency carries a condition. Today every one is <code>identity</code>: the dependency must be the same thing. Three others are in the schema and are planned. Not in 0.52.2.
+          Each dependency carries a condition. Today every one is <code>identity</code>: the dependency must be the same thing. Three others are in the schema and are planned. Not in 0.52.3.
         </p>
 
         <div class="guide-table-wrap">
@@ -6169,7 +6168,7 @@ Content-Type: application/json
         </p>
 
         <p>
-          Who <em>may</em> act is a separate question. In 0.52.2 any operator token may take any of these actions, and each is stamped with the name. Granting actions to some operators and not others, through your own identity system, is planned. Not in 0.52.2. The action names below are the vocabulary it will use.
+          Who <em>may</em> act is a separate question. In 0.52.3 any operator token may take any of these actions, and each is stamped with the name. Granting actions to some operators and not others, through your own identity system, is planned. Not in 0.52.3. The action names below are the vocabulary it will use.
         </p>
 
         <div class="guide-table-wrap">
@@ -6732,7 +6731,7 @@ Content-Type: application/json
         </div>
 
         <p>
-          The first three are derived today. The last two are planned. Not in 0.52.2. They are already in the enum, so they will arrive without a wire change. <code>settleMs</code> on the terminal stage sets the boundary between <code>in-flight</code> and <code>dark</code>; absent, the reader&rsquo;s default applies.
+          The first three are derived today. The last two are planned. Not in 0.52.3. They are already in the enum, so they will arrive without a wire change. <code>settleMs</code> on the terminal stage sets the boundary between <code>in-flight</code> and <code>dark</code>; absent, the reader&rsquo;s default applies.
         </p>
 
         <h4 id="reading-the-output">Reading the output</h4>
@@ -7380,7 +7379,7 @@ Content-Type: application/json
 
         <div class="guide-callout">
           <span class="callout-label">Before going back to an older version</span>
-          An older lens may not know something your contract now uses, and then it refuses to start. Send it a contract it accepts before you switch back. For example, <code>identifier</code> columns need 0.52.2.
+          An older lens may not know something your contract now uses, and then it refuses to start. Send it a contract it accepts before you switch back. For example, <code>identifier</code> columns need 0.52.3.
         </div>
 
         <h4 id="backups">Backups</h4>
@@ -7500,7 +7499,7 @@ Content-Type: application/json
   <footer class="guide-footer">
     <span>© 2026 Precision Innovations LLC</span>
     <span>The Guide · Mark II</span>
-    <span>Patent pending · v0.52.2 · client 0.29.0</span>
+    <span>Patent pending · v0.52.3 · client 0.29.0</span>
   </footer>
 <script src="../mobilenav.js?v=2"></script>
 <script src="../intent.js?v=1" defer></script>

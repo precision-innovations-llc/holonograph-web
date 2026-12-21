@@ -234,7 +234,7 @@
 });</code></pre>
 
         <p>
-          Send which judge it was every time. Without it, a change of judge looks like a change in your agent. When one judge scored the event, send <code>judgeIdentity</code> as above. When several judges scored different dimensions, put the same fields in each dimension's <code>judge</code> instead. Variance readings use both forms. <a href="./drift-attribution">Drift attribution</a> sees only <code>judgeIdentity</code>.
+          Send which judge it was every time. Without it, a change of judge looks like a change in your agent. When one judge scored the event, send <code>judgeIdentity</code> as above. When several judges scored different dimensions, put the same fields in each dimension's <code>judge</code> instead. Variance readings and <a href="./drift-attribution">drift attribution</a> use both forms.
         </p>
 
         <div class="guide-table-wrap">
@@ -308,7 +308,7 @@
 <h2 id="why-reflection-is-gated">Why reflection is gated</h2>
 
         <div class="guide-callout">
-          <span class="callout-label">Planned. Not in 0.52.2.</span>
+          <span class="callout-label">Planned. Not in 0.52.3.</span>
           Holonograph does not certify, grant or revoke reflection yet. This section and the next three describe the design. What ships today is the gate's <code>failureAction: "retry"</code>, described in "Gate a dimension" above: it adds your fixed <code>augmentPrompt</code> and tries again, up to the cap. It works as soon as you configure it, with none of the checks below. The warning in this section applies to it now.
         </div>
 
@@ -342,7 +342,7 @@
         <h2 id="what-has-to-hold">What has to hold before a cell reflects</h2>
 
         <p>
-          <strong>Planned. Not in 0.52.2.</strong> Reflection will unlock for a <code>judge &times; rubric &times; facet &times; surface</code> cell when
+          <strong>Planned. Not in 0.52.3.</strong> Reflection will unlock for a <code>judge &times; rubric &times; facet &times; surface</code> cell when
           all of the following hold. The gate is dual: Holonograph will compute the statistical pass, then a
           human confirms. Until then this is a good list to check by hand before you turn on a retry.
         </p>
@@ -361,7 +361,7 @@
         <h2 id="what-reflection-does">What reflection does</h2>
 
         <p>
-          <strong>Planned. Not in 0.52.2.</strong> A failing response returns to the producer with the judge's grounded critique attached, and the
+          <strong>Planned. Not in 0.52.3.</strong> A failing response returns to the producer with the judge's grounded critique attached, and the
           producer retries, capped. The retry that ships today adds the fixed text you configured and does not
           pass on what the judge said. Reflection is the soft tier of the judge's authority over delivery: it
           can send the producer back, it cannot block. Blocking remains deterministic code in the gate, or
@@ -372,7 +372,7 @@
         <h2 id="revocation">Revocation</h2>
 
         <p>
-          <strong>Planned. Not in 0.52.2.</strong> The grant is revoked on any change to the identity it was computed on. A new judge model, a
+          <strong>Planned. Not in 0.52.3.</strong> The grant is revoked on any change to the identity it was computed on. A new judge model, a
           revised rubric, a changed context scope: the cell certifies again or it does not reflect. This is
           the authority machinery applied to the judge rather than to the producer, and it suspends the same
           way for the same reasons.
@@ -425,7 +425,7 @@
         </p>
 
         <p>
-          In release 0.52.2 the observing modes, the gate and its configured retry are built. Certified
+          In release 0.52.3 the observing modes, the gate and its configured retry are built. Certified
           reflection is planned.
         </p>
 

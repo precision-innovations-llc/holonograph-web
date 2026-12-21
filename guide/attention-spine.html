@@ -365,7 +365,7 @@ Content-Type: application/json
               <tr><td><code>false-alarm</code></td><td>disposition</td><td>Adjudicated not real, with a reason. The reason decides whether it records a proposal.</td></tr>
               <tr><td><code>acknowledged</code></td><td>disposition</td><td>Real and accepted: a known blind spot the operator chooses to leave. Parked, not dismissed.</td></tr>
               <tr><td><code>untriaged</code></td><td>state only</td><td>No record yet.</td></tr>
-              <tr><td><code>resolved</code></td><td>state only</td><td>Reserved for a finding whose fix has been applied. Planned. Not in 0.52.2: nothing sets it yet, so close a fixed finding with <code>acknowledged</code>.</td></tr>
+              <tr><td><code>resolved</code></td><td>state only</td><td>Reserved for a finding whose fix has been applied. Planned. Not in 0.52.3: nothing sets it yet, so close a fixed finding with <code>acknowledged</code>.</td></tr>
             </tbody>
           </table>
         </div>
@@ -387,7 +387,7 @@ Content-Type: application/json
         <h3 id="what-a-confirmed-finding-mints">What a decision proposes</h3>
 
         <p>
-          A proposal names the change and the finding behind it. It carries no edit: the operator makes the change. It is kept on the triage record as <code>proposalRef</code>, which you read back in <code>latestTriage</code>. A list of pending proposals in Curate is planned. Not in 0.52.2.
+          A proposal names the change and the finding behind it. It carries no edit: the operator makes the change. It is kept on the triage record as <code>proposalRef</code>, which you read back in <code>latestTriage</code>. A list of pending proposals in Curate is planned. Not in 0.52.3.
         </p>
 
         <div class="guide-table-wrap">

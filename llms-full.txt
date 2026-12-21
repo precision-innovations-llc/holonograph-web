@@ -1063,7 +1063,7 @@ await handle.reportOutcome({
 ]
 ```
 
-        `identifier` needs lens 0.52.2 or later. An older lens refuses the whole contract, so update the lens before you register one that uses it. An identifier column is expected on every record, like the others. If only some records have one, add `"emissionExpectation": "conditional"`.
+        `identifier` needs lens 0.52.3 or later. An older lens refuses the whole contract, so update the lens before you register one that uses it. An identifier column is expected on every record, like the others. If only some records have one, add `"emissionExpectation": "conditional"`.
 
 ### Column status
 
@@ -1601,7 +1601,7 @@ POST /lens/saturation/audit
         If the judge turns out to be blind to the misuse, do not rank by its score. Fix the rubric first.
 
           What this read gives you
-          The reliability corpus also lists an entry named `saturating-anchor-regime`. In 0.52.2 this read never fills it in, so it always says `not-applicable`. Do not take that as a clean result; use the audit above.
+          The reliability corpus also lists an entry named `saturating-anchor-regime`. In 0.52.3 this read never fills it in, so it always says `not-applicable`. Do not take that as a clean result; use the audit above.
 
 ### Multiplex: grade the observers
 
@@ -1911,7 +1911,7 @@ Code	Status	Meaning
 
 `internal`	500	An uncaught exception. Report it.
 
-**Defined, but not returned in 0.52.2**
+**Defined, but not returned in 0.52.3**
 
 `unauthenticated`, `missing_runmode`	401, 400	These two refusals arrive with their status and no `code`. See above.
 
@@ -2099,7 +2099,7 @@ Field	Shape	Notes
 
 `vendorOptions`	object (opt)	Options only that vendor has. Each vendor has a list of allowed keys, and any other is a `400`.
 
-`stream`	boolean (opt)	Accepted, but streaming is planned and not in 0.52.2. The call completes and sets `streamingDowngraded`.
+`stream`	boolean (opt)	Accepted, but streaming is planned and not in 0.52.3. The call completes and sets `streamingDowngraded`.
 
 `correlationId`	string (opt)	Pre-existing correlation id to bind this call to a prior evaluation.
 
@@ -3309,10 +3309,9 @@ Column	What it records
           vendor's side. Use `GET /lens/served-model-transitions` to find those: it is the reliable
           read for them.
 
-        In release 0.52.2, `/lens/attribute` finds the same change but labels it
-          `substrate`. Go by the column name: a candidate whose `columnId` is
-          `light_source_served_model` is the vendor's change, whatever its label says. The same
-          goes for a column you declared with `control: "vendor"`.
+        `/lens/attribute` labels that change `light-source`, and does the same for any
+          column you declared with `control: "vendor"`. Before lens 0.52.3 it labelled both
+          `substrate`.
 
 ### The judge has the same two sides
 
@@ -3323,9 +3322,9 @@ Column	What it records
 
         They are there only if you send them: `judgeIdentity` on the outcome, or
           `judge` on each dimension when several judges scored one event. Without them a change of
-          judge cannot be told from a change in your agent. This analysis reads only
-          `judgeIdentity`: a change recorded only in a dimension's `judge` is not listed
-          as a candidate here. When the judge call itself goes through the lens and can be matched to the answer it
+          judge cannot be told from a change in your agent. This analysis reads
+          both. For a change in a dimension's own `judge`, the candidate lists the dimensions in
+          `dimensionIds` (lens 0.52.3). When the judge call itself goes through the lens and can be matched to the answer it
           scored, the lens reads the judge's model, provider and key from that call instead of taking your word
           for them. See [Judge modes and reflection](./judge-modes).
 
@@ -3367,7 +3366,7 @@ Field	Shape	Notes
 
 `changePoints[]`	array	Timeline of change points; each has `changePoint`, `candidates[]`, `presentationMode` and `attributedToNoise`.
 
-`candidates[]`	array	The columns that changed: `source` (`substrate`, `light-source`, `lens` or `judge`), `columnId`, `oldValue`, `newValue`, `confidence`, `presentationMode`.
+`candidates[]`	array	The columns that changed: `source` (`substrate`, `light-source`, `lens` or `judge`), `columnId`, `oldValue`, `newValue`, `confidence`, `presentationMode`. A change in a dimension's own judge adds `dimensionIds`. Columns declared `semantic: "identifier"` are left out: they change on every record.
 
 `bracketedWindows[]`	array	Periods when the lens could not be reached. `null` when that could not be established.
 
@@ -3534,7 +3533,7 @@ POST /lens/orthogonality/audit
 
           - Columns whose lifecycle status is `forward-declared` or `deprecated`.
 
-          - Columns declared with `semantic: "identifier"`. Use it for hashes, record ids and case numbers, where nearly every record has its own value. Such a column can look as if it explains everything while telling you nothing, so from lens 0.52.2 it is never tested.
+          - Columns declared with `semantic: "identifier"`. Use it for hashes, record ids and case numbers, where nearly every record has its own value. Such a column can look as if it explains everything while telling you nothing, so from lens 0.52.3 it is never tested.
 
         The `confirmed` decision is false-discovery controlled across the entire axis family. Each axis carries both its original and adjusted `pValue`, and the `fdr` summary reports the trade-off.
 
@@ -4812,7 +4811,7 @@ POST /lens/contested-cohort/screen
 
           - `apparatus-reserved`: the lens owns the column.
 
-          - `declared-identifier`: you declared it with `semantic: "identifier"`. Do this for hashes, record ids and case numbers (lens 0.52.2).
+          - `declared-identifier`: you declared it with `semantic: "identifier"`. Do this for hashes, record ids and case numbers (lens 0.52.3).
 
           - `identifier-like`: you did not declare it, but nearly every record has its own value.
 
@@ -4964,7 +4963,7 @@ const eventId = await handle.reportOutcome({
 });
 ```
 
-        Send which judge it was every time. Without it, a change of judge looks like a change in your agent. When one judge scored the event, send `judgeIdentity` as above. When several judges scored different dimensions, put the same fields in each dimension's `judge` instead. Variance readings use both forms. [Drift attribution](./drift-attribution) sees only `judgeIdentity`.
+        Send which judge it was every time. Without it, a change of judge looks like a change in your agent. When one judge scored the event, send `judgeIdentity` as above. When several judges scored different dimensions, put the same fields in each dimension's `judge` instead. Variance readings and [drift attribution](./drift-attribution) use both forms.
 
 Field	What to send
 
@@ -5030,7 +5029,7 @@ Field	What to send
 
 ## Why reflection is gated
 
-          Planned. Not in 0.52.2.
+          Planned. Not in 0.52.3.
           Holonograph does not certify, grant or revoke reflection yet. This section and the next three describe the design. What ships today is the gate's `failureAction: "retry"`, described in "Gate a dimension" above: it adds your fixed `augmentPrompt` and tries again, up to the cap. It works as soon as you configure it, with none of the checks below. The warning in this section applies to it now.
 
         Reflection turns a judge from an evaluator you read into an optimization target the producer
@@ -5054,7 +5053,7 @@ Field	What to send
 
 ## What has to hold before a cell reflects
 
-        **Planned. Not in 0.52.2.** Reflection will unlock for a `judge × rubric × facet × surface` cell when
+        **Planned. Not in 0.52.3.** Reflection will unlock for a `judge × rubric × facet × surface` cell when
           all of the following hold. The gate is dual: Holonograph will compute the statistical pass, then a
           human confirms. Until then this is a good list to check by hand before you turn on a retry.
 
@@ -5069,7 +5068,7 @@ Field	What to send
 
 ## What reflection does
 
-        **Planned. Not in 0.52.2.** A failing response returns to the producer with the judge's grounded critique attached, and the
+        **Planned. Not in 0.52.3.** A failing response returns to the producer with the judge's grounded critique attached, and the
           producer retries, capped. The retry that ships today adds the fixed text you configured and does not
           pass on what the judge said. Reflection is the soft tier of the judge's authority over delivery: it
           can send the producer back, it cannot block. Blocking remains deterministic code in the gate, or
@@ -5077,7 +5076,7 @@ Field	What to send
 
 ## Revocation
 
-        **Planned. Not in 0.52.2.** The grant is revoked on any change to the identity it was computed on. A new judge model, a
+        **Planned. Not in 0.52.3.** The grant is revoked on any change to the identity it was computed on. A new judge model, a
           revised rubric, a changed context scope: the cell certifies again or it does not reflect. This is
           the authority machinery applied to the judge rather than to the producer, and it suspends the same
           way for the same reasons.
@@ -5117,7 +5116,7 @@ Method & path	Purpose
 
         Your own reflection loop remains yours to run; nothing here prevents it. The claim is narrower: a retry loop against a judge you have not checked spends tokens to apply pressure in an unknown direction.
 
-        In release 0.52.2 the observing modes, the gate and its configured retry are built. Certified
+        In release 0.52.3 the observing modes, the gate and its configured retry are built. Certified
           reflection is planned.
 
 ---
@@ -5738,7 +5737,7 @@ Value	Kind	Meaning
 
 `untriaged`	state only	No record yet.
 
-`resolved`	state only	Reserved for a finding whose fix has been applied. Planned. Not in 0.52.2: nothing sets it yet, so close a fixed finding with `acknowledged`.
+`resolved`	state only	Reserved for a finding whose fix has been applied. Planned. Not in 0.52.3: nothing sets it yet, so close a fixed finding with `acknowledged`.
 
 ### Reasons for a false alarm
 
@@ -5754,7 +5753,7 @@ Value	Kind	Meaning
 
 ### What a decision proposes
 
-        A proposal names the change and the finding behind it. It carries no edit: the operator makes the change. It is kept on the triage record as `proposalRef`, which you read back in `latestTriage`. A list of pending proposals in Curate is planned. Not in 0.52.2.
+        A proposal names the change and the finding behind it. It carries no edit: the operator makes the change. It is kept on the triage record as `proposalRef`, which you read back in `latestTriage`. A list of pending proposals in Curate is planned. Not in 0.52.3.
 
 Proposal kind	Default source	The remedy
 
@@ -5919,7 +5918,7 @@ Served model or judge model	A tear. The grant is `suspended`, with the change in
 
         Acknowledging does not restore a grant. The surface earns it again on the calls made since the change.
 
-        Each dependency carries a condition. Today every one is `identity`: the dependency must be the same thing. Three others are in the schema and are planned. Not in 0.52.2.
+        Each dependency carries a condition. Today every one is `identity`: the dependency must be the same thing. Three others are in the schema and are planned. Not in 0.52.3.
 
 Condition	The grant holds while the dependency	Today
 
@@ -5994,7 +5993,7 @@ Chapter 23
 
         With one shared operator token, the lens takes the name as given. Give each person a token of their own and the lens checks the name against the token, refusing a mismatch with `403`. The agent’s token cannot take any of these actions. See [Running the lens](./running-the-lens).
 
-        Who *may* act is a separate question. In 0.52.2 any operator token may take any of these actions, and each is stamped with the name. Granting actions to some operators and not others, through your own identity system, is planned. Not in 0.52.2. The action names below are the vocabulary it will use.
+        Who *may* act is a separate question. In 0.52.3 any operator token may take any of these actions, and each is stamped with the name. Granting actions to some operators and not others, through your own identity system, is planned. Not in 0.52.3. The action names below are the vocabulary it will use.
 
 Action	Gates
 
@@ -6475,7 +6474,7 @@ Disposition	Derived from
 
 `expired`	A declared freshness deadline passed before delivery.
 
-        The first three are derived today. The last two are planned. Not in 0.52.2. They are already in the enum, so they will arrive without a wire change. `settleMs` on the terminal stage sets the boundary between `in-flight` and `dark`; absent, the reader’s default applies.
+        The first three are derived today. The last two are planned. Not in 0.52.3. They are already in the enum, so they will arrive without a wire change. `settleMs` on the terminal stage sets the boundary between `in-flight` and `dark`; absent, the reader’s default applies.
 
 ## Reading the output
 
@@ -6984,7 +6983,7 @@ State	When	What works
         `GET /lens/release` says which version is running. `GET /lens/version` does not: it returns the version label the deployment is configured with.
 
           Before going back to an older version
-          An older lens may not know something your contract now uses, and then it refuses to start. Send it a contract it accepts before you switch back. For example, `identifier` columns need 0.52.2.
+          An older lens may not know something your contract now uses, and then it refuses to start. Send it a contract it accepts before you switch back. For example, `identifier` columns need 0.52.3.
 
 ## Backups
 

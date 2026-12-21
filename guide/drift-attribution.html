@@ -306,10 +306,9 @@ Content-Type: application/json
         </p>
 
         <p>
-          In release 0.52.2, <code>/lens/attribute</code> finds the same change but labels it
-          <code>substrate</code>. Go by the column name: a candidate whose <code>columnId</code> is
-          <code>light_source_served_model</code> is the vendor's change, whatever its label says. The same
-          goes for a column you declared with <code>control: "vendor"</code>.
+          <code>/lens/attribute</code> labels that change <code>light-source</code>, and does the same for any
+          column you declared with <code>control: "vendor"</code>. Before lens 0.52.3 it labelled both
+          <code>substrate</code>.
         </p>
 
         <h3 id="the-judge-has-the-same-two-sides">The judge has the same two sides</h3>
@@ -324,9 +323,9 @@ Content-Type: application/json
         <p>
           They are there only if you send them: <code>judgeIdentity</code> on the outcome, or
           <code>judge</code> on each dimension when several judges scored one event. Without them a change of
-          judge cannot be told from a change in your agent. This analysis reads only
-          <code>judgeIdentity</code>: a change recorded only in a dimension's <code>judge</code> is not listed
-          as a candidate here. When the judge call itself goes through the lens and can be matched to the answer it
+          judge cannot be told from a change in your agent. This analysis reads
+          both. For a change in a dimension's own <code>judge</code>, the candidate lists the dimensions in
+          <code>dimensionIds</code> (lens 0.52.3). When the judge call itself goes through the lens and can be matched to the answer it
           scored, the lens reads the judge's model, provider and key from that call instead of taking your word
           for them. See <a href="./judge-modes">Judge modes and reflection</a>.
         </p>
@@ -371,7 +370,7 @@ Content-Type: application/json
               <tr><td><code>surfaceId</code></td><td>string</td><td>Echo of the surface.</td></tr>
               <tr><td><code>eventCount</code></td><td>number</td><td>How many events were considered.</td></tr>
               <tr><td><code>changePoints[]</code></td><td>array</td><td>Timeline of change points; each has <code>changePoint</code>, <code>candidates[]</code>, <code>presentationMode</code> and <code>attributedToNoise</code>.</td></tr>
-              <tr><td><code>candidates[]</code></td><td>array</td><td>The columns that changed: <code>source</code> (<code>substrate</code>, <code>light-source</code>, <code>lens</code> or <code>judge</code>), <code>columnId</code>, <code>oldValue</code>, <code>newValue</code>, <code>confidence</code>, <code>presentationMode</code>.</td></tr>
+              <tr><td><code>candidates[]</code></td><td>array</td><td>The columns that changed: <code>source</code> (<code>substrate</code>, <code>light-source</code>, <code>lens</code> or <code>judge</code>), <code>columnId</code>, <code>oldValue</code>, <code>newValue</code>, <code>confidence</code>, <code>presentationMode</code>. A change in a dimension's own judge adds <code>dimensionIds</code>. Columns declared <code>semantic: "identifier"</code> are left out: they change on every record.</td></tr>
               <tr><td><code>bracketedWindows[]</code></td><td>array</td><td>Periods when the lens could not be reached. <code>null</code> when that could not be established.</td></tr>
               <tr><td><code>changePointTesting</code></td><td>object or null</td><td>The test settings used. <code>null</code> when nothing could be tested.</td></tr>
               <tr><td><code>buckets[]</code></td><td>array</td><td>The series that was tested: <code>at</code>, <code>n</code>, <code>passed</code>.</td></tr>
