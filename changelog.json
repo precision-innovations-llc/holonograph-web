@@ -13,7 +13,8 @@
         "Records live in a datastore. The lens now connects to PostgreSQL, managed or your own, and an existing store moves in with every record read back and compared. One conversation's records can be erased for good, after a plan that shows exactly what would go and what would stay readable.",
         "The agent gets a token of its own, which makes model calls, records what happened and reads the contract. It cannot change how it is measured, approve findings, or read or delete records.",
         "A column can be declared an identifier: a hash, a record id, a case number. It stays on every record and is never tested as a cause. The lens's own calls are recorded as evaluation again, and a contract change re-checks only the surfaces that changed.",
-        "The drift report names the right cause. A model the vendor swapped behind the same name is the vendor's change, a judge changed on one dimension is found and named, and ids are never listed as causes."
+        "The drift report names the right cause. A model the vendor swapped behind the same name is the vendor's change, a judge changed on one dimension is found and named, and ids are never listed as causes.",
+        "When a judge says a value was not in the prompt and the prompt was not stored, the lens now says it could not check. Before, it could confirm the claim."
       ]
     },
     {

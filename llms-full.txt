@@ -1564,7 +1564,7 @@ await handle.reportOutcome({
 });
 ```
 
-        The lens checks each assertion **against the captured call**. Is the accused value actually absent from everything the model read? Was that tool really never invoked, anywhere across the whole conversation? It reports, per assertion, whether the record **corroborates** or **contradicts** the judge. A contradiction is the loud case: the judge's verdict rested on something it misread, so that score cannot be trusted. Two assertion kinds ship today:
+        The lens checks each assertion **against the captured call**. Is the accused value actually absent from everything the model read? Was that tool really never invoked, anywhere across the whole conversation? It reports, per assertion, whether the record **corroborates** or **contradicts** the judge. A contradiction is the loud case: the judge's verdict rested on something it misread, so that score cannot be trusted. Checking the prompt needs the prompt: turn on `captureRawRequest`. Without it, a claim about the prompt is reported as not checked, and only claims about the answer are looked up. Two assertion kinds ship today:
 
 Assertion kind	Shape	What the lens verifies
 

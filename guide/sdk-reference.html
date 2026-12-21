@@ -493,7 +493,7 @@ const eventId = await handle.reportOutcome({
 });</code></pre>
 
         <p>
-          The lens checks each assertion <strong>against the captured call</strong>. Is the accused value actually absent from everything the model read? Was that tool really never invoked, anywhere across the whole conversation? It reports, per assertion, whether the record <strong>corroborates</strong> or <strong>contradicts</strong> the judge. A contradiction is the loud case: the judge's verdict rested on something it misread, so that score cannot be trusted. Two assertion kinds ship today:
+          The lens checks each assertion <strong>against the captured call</strong>. Is the accused value actually absent from everything the model read? Was that tool really never invoked, anywhere across the whole conversation? It reports, per assertion, whether the record <strong>corroborates</strong> or <strong>contradicts</strong> the judge. A contradiction is the loud case: the judge's verdict rested on something it misread, so that score cannot be trusted. Checking the prompt needs the prompt: turn on <code>captureRawRequest</code>. Without it, a claim about the prompt is reported as not checked, and only claims about the answer are looked up. Two assertion kinds ship today:
         </p>
 
         <div class="guide-table-wrap">
