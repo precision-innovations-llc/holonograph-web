@@ -97,6 +97,7 @@
         <li><span class="s-num">25</span><a href="./outcome-delivery" class="s-ttl">Outcome delivery</a></li>
         <li><span class="s-num">26</span><a href="./compaction" class="s-ttl">Compaction &amp; husking</a></li>
         <li><span class="s-num">27</span><a href="./dashboard" class="s-ttl">The dashboard</a></li>
+        <li><span class="s-num">28</span><a href="./running-the-lens" class="s-ttl">Running the lens</a></li>
       </ol>
     </aside>
 
@@ -122,21 +123,22 @@
         <h3 id="the-approver-gate">The approver gate</h3>
 
         <p>
-          Every privileged write on the lens carries an <code>approverId</code> and is refused without one. A self-asserted id that disagrees with the verified operator on the request is refused too, so the stamped identity is not the caller&rsquo;s claim about itself.
+          Every action in the table below carries an <code>approverId</code> and is refused without one, except <code>contract.write</code>. There the body is the contract itself, so the name travels in an optional <code>x-aperture-approver-id</code> header.
         </p>
 
         <p>
-          Who <em>may</em> act is a separate question, and the lens does not answer it. Tier policy lives in the operator&rsquo;s identity system, so authorization is a pluggable resolver, absent by default. With none wired, any identified operator may proceed and the action is stamped with their id. Wire one and the same endpoints enforce its decision, denying with <code>403</code>. The lens records who acts before it constrains who may act.
+          With one shared operator token, the lens takes the name as given. Give each person a token of their own and the lens checks the name against the token, refusing a mismatch with <code>403</code>. The agent&rsquo;s token cannot take any of these actions. See <a href="./running-the-lens">Running the lens</a>.
         </p>
 
         <p>
-          The resolver is asked about one action at a time, and the action vocabulary is deliberately fine-grained, so an identity system can grant the cheap dispositions widely and the expensive ones narrowly.
+          Who <em>may</em> act is a separate question. In 0.52.3 any operator token may take any of these actions, and each is stamped with the name. Granting actions to some operators and not others, through your own identity system, is planned. Not in 0.52.3. The action names below are the vocabulary it will use.
         </p>
 
         <div class="guide-table-wrap">
           <table class="guide-table">
             <thead><tr><th>Action</th><th>Gates</th></tr></thead>
             <tbody>
+              <tr><td><code>contract.write</code></td><td>Replacing the surface contract, which changes routing, dimensions and gates.</td></tr>
               <tr><td><code>multiplex.run</code></td><td>A live, billable cross-vendor fan-out.</td></tr>
               <tr><td><code>subscriptions.write</code></td><td>Standing config that fires outbound webhooks.</td></tr>
               <tr><td><code>retention.compact</code></td><td>Executing one reviewed compaction plan, or undoing an archive seal.</td></tr>
@@ -151,13 +153,13 @@
         </div>
 
         <p>
-          Two of the nine are authority&rsquo;s, and they are separate on purpose. More people can reasonably be trusted to release one tear than to change how every future release is recorded.
+          Two of them are authority&rsquo;s, and they are separate on purpose. More people can reasonably be trusted to release one tear than to change how every future release is recorded.
         </p>
 
         <h3 id="what-a-tear-holds">What a tear holds</h3>
 
         <p>
-          A tear is a served or judge model value appearing on a gated surface for the first time. The surface&rsquo;s authority soak window anchors at the previous stack change, held back to the segment before the latest unacknowledged tear, and a tear never self-clears.
+          A tear is a served or judge model value appearing on a gated surface for the first time. Until it is acknowledged, the surface&rsquo;s evidence window still reaches back across the change, and a tear never self-clears.
         </p>
 
         <p>
@@ -171,7 +173,7 @@
         </p>
 
         <p>
-          The mode that governs those releases is a standing disposition, not a per-call choice. Under the default, one acknowledgement covers every earlier open tear on the surface. Under <code>per-tear</code>, each tear takes its own, oldest first. An identity system can only express the distinction between releasing a tear and changing that mode if the two are separate actions.
+          The mode that governs those releases is a standing disposition, not a per-call choice. Under the default, one acknowledgement covers every earlier open tear on the surface. Under <code>per-tear</code>, each tear takes its own, oldest first. Releasing a tear and changing that mode are separate actions, so they can be given to different people once actions can be granted separately.
         </p>
 
         <h2 id="how-to-use-it">How to use it</h2>
@@ -187,6 +189,10 @@
         <h3 id="release-one">Release one</h3>
 
         <pre><code>POST /lens/authority/tear/acknowledge
+Authorization: Bearer &lt;token&gt;
+x-holonograph-run-mode: production
+Content-Type: application/json
+
 {
   "surfaceId": "classify-intent",
   "approverId": "ops.rivera",
@@ -199,7 +205,7 @@
         </p>
 
         <p>
-          A surface with no gated decision in the current contract is not an authority-read surface, and acknowledging on it is a <code>404</code> rather than a silent no-op. So is naming an event that is not a tear.
+          A surface with no gated decision in the current contract is not an authority-read surface, and acknowledging on it is a <code>404</code> rather than a silent no-op. So is naming an event that is not a tear, and so is acknowledging when no tear is open.
         </p>
 
         <div class="guide-callout">
@@ -220,6 +226,10 @@
         </div>
 
         <pre><code>PUT /lens/authority/policy
+Authorization: Bearer &lt;token&gt;
+x-holonograph-run-mode: production
+Content-Type: application/json
+
 {
   "policy": { "tearAckGranularity": "per-tear" },
   "approverId": "ops.rivera",
@@ -241,13 +251,13 @@
         </p>
 
         <p>
-          A backend that keeps no durable authority-policy store answers the <code>PUT</code> with <code>501</code> and reports that in <code>writable</code>. The filesystem backend keeps one. There the policy in force is the file seed at <code>APERTURE_AUTHORITY_POLICY_PATH</code>, or the defaults.
+          PostgreSQL and the filesystem backend keep the policy. On Firestore the <code>PUT</code> answers <code>501</code> and <code>writable</code> is <code>false</code>; set the policy there with a JSON file named by <code>APERTURE_AUTHORITY_POLICY_PATH</code>. The same file seeds any backend until an operator saves a policy.
         </p>
 
         <h3 id="where-the-operator-does-this">Where the operator does this</h3>
 
         <p>
-          The authority-policy desk in Curate holds the editor, the diff against the policy in force, and the history. The tears card in the Lens Health panel holds the open tears and the acknowledgement. Both go through the same gate as the API, and the desk is read-only on a backend that cannot persist a policy. See <a href="./dashboard">The dashboard</a>.
+          The authority-policy desk in Curate holds the editor, the diff against the policy in force, and the history. Open tears arrive in Act as an &ldquo;Authority torn&rdquo; finding, and that is where you acknowledge them. Lens Health lists the open tears and the acknowledgement log, read-only. Both writes go through the same gate as the API, and the desk is read-only on a backend that cannot persist a policy. See <a href="./dashboard">The dashboard</a>.
         </p>
 
         <h2 id="reading-the-output">Reading the output</h2>
@@ -275,7 +285,7 @@
               <tr><td><code>GET /lens/authority/tears</code></td><td>The open and covered tears on each surface, the acknowledgement log, and the granularity in force.</td></tr>
               <tr><td><code>POST /lens/authority/tear/acknowledge</code></td><td>Release one tear. Gated by <code>authority.acknowledge-tear</code>. Body: <code>surfaceId</code>, <code>approverId</code>, optional <code>tearEventId</code> and <code>note</code>.</td></tr>
               <tr><td><code>GET /lens/authority/policy</code></td><td>The policy in force, its source, the operator record, <code>writable</code>, and <code>seedIgnored</code>.</td></tr>
-              <tr><td><code>PUT /lens/authority/policy</code></td><td>Replace it. Gated by <code>authority.policy</code>, compare-and-swap on <code>basePolicyId</code>. <code>501</code> without a durable policy store.</td></tr>
+              <tr><td><code>PUT /lens/authority/policy</code></td><td>Replace it. Gated by <code>authority.policy</code>, compare-and-swap on <code>basePolicyId</code>. <code>501</code> on Firestore.</td></tr>
               <tr><td><code>GET /lens/authority/policy/history</code></td><td>Every operator policy that has been in force, oldest first.</td></tr>
             </tbody>
           </table>

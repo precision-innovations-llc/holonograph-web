@@ -97,6 +97,7 @@
         <li><span class="s-num">25</span><a href="./outcome-delivery" class="s-ttl">Outcome delivery</a></li>
         <li><span class="s-num">26</span><a href="./compaction" class="s-ttl">Compaction &amp; husking</a></li>
         <li><span class="s-num">27</span><a href="./dashboard" class="s-ttl">The dashboard</a></li>
+        <li><span class="s-num">28</span><a href="./running-the-lens" class="s-ttl">Running the lens</a></li>
       </ol>
     </aside>
 
@@ -150,8 +151,8 @@
               <tr><td><code>mapped</code></td><td>A sink is identified, but nothing asserts authority over it. The seam exists; no claim of certainty stands on it.</td></tr>
               <tr><td><code>declared</code></td><td>Authority is asserted and the gate is live, but the certainty condition is not established and no qualifying evidence is accruing.</td></tr>
               <tr><td><code>qualifying</code></td><td>Asserted and actively accumulating the evidence that would establish the condition. Live traffic is exercising the sink.</td></tr>
-              <tr><td><code>granted</code></td><td>The declared certainty condition is established on live evidence and every dependency holds.</td></tr>
-              <tr><td><code>suspended</code></td><td>Authority was granted and a dependency left its declared condition, so the apparatus withdrew the grant itself.</td></tr>
+              <tr><td><code>granted</code></td><td>The declared certainty condition is established and every dependency holds. A model-judged gate earns this on live evidence.</td></tr>
+              <tr><td><code>suspended</code></td><td>Authority was granted and a model behind it changed, so the apparatus withdrew the grant itself.</td></tr>
             </tbody>
           </table>
         </div>
@@ -160,6 +161,27 @@
           Default ordering puts <code>suspended</code> first, because a grant withdrawn out from under a
           live decision is the loudest thing on the page. <code>granted</code> and <code>unmapped</code> are
           the quietest: one is working as intended, the other is a coverage note rather than an alarm.
+        </p>
+
+        <h3 id="how-far-a-gate-can-climb">How far a gate can climb</h3>
+
+        <p>
+          The dimension&rsquo;s <code>scoring</code> decides which states are open to it once its gate is enabled.
+        </p>
+
+        <div class="guide-table-wrap">
+          <table class="guide-table">
+            <thead><tr><th><code>scoring</code></th><th>What to expect</th></tr></thead>
+            <tbody>
+              <tr><td><code>llm-judge</code></td><td>Earns <code>granted</code> with enough live judgments. <code>power</code> on the reading shows progress.</td></tr>
+              <tr><td><code>exact-match</code></td><td><code>granted</code> at once. The comparison is deterministic, so there is nothing to soak.</td></tr>
+              <tr><td><code>custom</code></td><td>Stays at <code>declared</code>. The lens cannot classify your scorer, so it does not claim certainty for it.</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <p>
+          A model-judged gate is also held at <code>qualifying</code> while findings say its judge is unreliable. The reading lists them in <code>accuracyHold.sources</code>: clear those in <a href="./attention-spine">the attention spine</a> to let the grant proceed.
         </p>
 
         <h3 id="re-derived-never-stored">Re-derived per read</h3>
@@ -173,41 +195,53 @@
         <h2 id="the-authority-stack-and-its-conditions">The authority stack and its conditions</h2>
 
         <p>
-          Every object whose identity or value a grant was computed on is recorded as a stamped column. The
-          set of them is the surface's authority stack. Where a dependency is a model, the recorded identity
-          is the one that <em>served</em> the call, not the one requested.
+          A grant on a model-judged gate rests on three things: the lens version, the model that served the
+          call, and the model that judged it. Together they are the surface's authority stack. The recorded
+          model is the one that <em>served</em> the call, not the one requested.
         </p>
 
         <p>
-          Each dependency declares the envelope within which a change leaves the grant valid.
+          The lens derives the stack. You do not declare it. What a change does depends on which part changed:
         </p>
 
         <div class="guide-table-wrap">
           <table class="guide-table">
-            <thead><tr><th>Condition</th><th>Envelope</th></tr></thead>
+            <thead><tr><th>What changed</th><th>What happens</th><th>What you do</th></tr></thead>
             <tbody>
-              <tr><td><code>identity</code></td><td>The default. The dependency must be the same thing.</td></tr>
-              <tr><td><code>equivalence</code></td><td>A different thing, declared equivalent.</td></tr>
-              <tr><td><code>reach</code></td><td>Within a declared reach.</td></tr>
-              <tr><td><code>band</code></td><td>Within a declared band.</td></tr>
+              <tr><td>Lens version</td><td>The surface re-soaks. It reads <code>qualifying</code> with <code>reSoak</code> on the reading, and recovers by itself as evidence accrues on the new version.</td><td>Nothing. Let traffic run.</td></tr>
+              <tr><td>Served model or judge model</td><td>A tear. The grant is <code>suspended</code>, with the change in <code>suspension</code>.</td><td>Check that the change was expected, then <a href="./authority-governance#release-one">acknowledge the tear</a>.</td></tr>
             </tbody>
           </table>
         </div>
 
         <p>
-          A change inside the envelope is recorded and raised for review, with no transition. A change
-          outside it suspends. Re-establishing a withdrawn grant takes the re-satisfaction of every gate
-          over the post-change record, not an acknowledgement.
+          Acknowledging does not restore a grant. The surface earns it again on the calls made since the change.
         </p>
+
+        <p>
+          Each dependency carries a condition. Today every one is <code>identity</code>: the dependency must be the same thing. Three others are in the schema and are planned. Not in 0.52.3.
+        </p>
+
+        <div class="guide-table-wrap">
+          <table class="guide-table">
+            <thead><tr><th>Condition</th><th>The grant holds while the dependency</th><th>Today</th></tr></thead>
+            <tbody>
+              <tr><td><code>identity</code></td><td>is the same thing</td><td>Evaluated</td></tr>
+              <tr><td><code>equivalence</code></td><td>is a different thing declared equivalent</td><td>Planned</td></tr>
+              <tr><td><code>reach</code></td><td>can still be reached</td><td>Planned</td></tr>
+              <tr><td><code>band</code></td><td>stays inside a declared numeric range</td><td>Planned</td></tr>
+            </tbody>
+          </table>
+        </div>
 
         <h3 id="tears">Tears</h3>
 
         <p>
-          A tear is a served or judge model value appearing on a surface for the first time. The soak window
-          anchors at the previous stack change, held back to the segment before the latest unacknowledged
-          tear, and <strong>a tear never self-clears</strong>. An operator acknowledgement releases it; the
-          window then starts no earlier than the acknowledged tear, and the acknowledgement leaves an
-          append-only, server-minted audit record that is never compacted.
+          A tear is a served or judge model value appearing on a surface for the first time, and
+          <strong>a tear never self-clears</strong>. Until an operator acknowledges it, the evidence window
+          still reaches back across the change, so the surface cannot qualify on the new model alone. The
+          acknowledgement lets the window start at the tear, and leaves an append-only, server-minted audit
+          record that is never compacted.
         </p>
 
         <p>
@@ -220,6 +254,7 @@
 
         <ul>
           <li>Declare the surface and its contract: what the decision concludes, on what evidence, under what prerequisites, with which abstention path and gate composition.</li>
+          <li>Enable the gate on the dimension. A gate that is declared and off reads <code>mapped</code>.</li>
           <li>Let it run. A surface without traffic cannot accumulate the evidence that would qualify it, which is why <code>declared</code> and <code>qualifying</code> are different states.</li>
           <li>Read the map rather than a single number. A living system holds authority on every surface rarely and briefly; which surfaces hold it, and what withdrew the rest, is the reading.</li>
         </ul>
@@ -245,7 +280,7 @@
         <h3 id="a-reading">A reading</h3>
 
         <p>
-          Each entry carries <code>surfaceId</code> and <code>dimensionId</code>, the <code>state</code>, the <code>interpretation</code> that identifies the sink, the <code>contract</code> and its <code>preconditions</code>, the statistical <code>power</code>, any <code>accuracyHold</code> or <code>reSoak</code>, the <code>suspension</code> when there is one, and the <code>basis</code> the state was derived from. A reading is always present, so an absent surface cannot pass for a healthy one.
+          Each entry carries <code>surfaceId</code> and <code>dimensionId</code>, the <code>state</code>, the <code>interpretation</code> (<code>certain-interpreted</code>, <code>certain-mechanical</code> or <code>unresolved</code>), the <code>contract</code>, the <code>preconditions</code> the state came from, the <code>power</code> so far and needed, any <code>accuracyHold</code> or <code>reSoak</code>, the <code>suspension</code> when there is one, and the <code>basis</code>, one line saying why. <code>counts</code> beside the readings gives the number in each state. A reading is always present, so an absent surface cannot pass for a healthy one.
         </p>
 
         <p>

@@ -97,6 +97,7 @@
         <li><span class="s-num">25</span><a href="./outcome-delivery" class="s-ttl">Outcome delivery</a></li>
         <li><span class="s-num">26</span><a href="./compaction" class="s-ttl">Compaction &amp; husking</a></li>
         <li><span class="s-num">27</span><a href="./dashboard" class="s-ttl">The dashboard</a></li>
+        <li><span class="s-num">28</span><a href="./running-the-lens" class="s-ttl">Running the lens</a></li>
       </ol>
     </aside>
 
@@ -108,7 +109,7 @@
         <p class="guide-meta"></p>
 
         <p class="guide-lede">
-          Every call to the lens declares which run mode it belongs to. The mode gates side effects, decides which events count as production history, and (most importantly) keeps test and evaluation traffic from silently polluting your production substrate. Modes are enforced fail-closed: a missing or unknown mode is rejected at the door.
+          Every call to the lens declares which run mode it belongs to. The mode decides which gates run and whether a call is sent to several models, and it is stamped on every record so that test and evaluation traffic can be told from production. Modes are enforced fail-closed: a missing or unknown mode is rejected at the door.
         </p>
 
         <h2 id="what-it-is">What it is</h2>
@@ -119,15 +120,30 @@
 
         <div class="guide-table-wrap">
           <table class="guide-table">
-            <thead><tr><th>Mode</th><th>Meaning</th><th>Side-effect behavior</th></tr></thead>
+            <thead><tr><th>Mode</th><th>Meaning</th><th>Usual <code>provenance</code></th></tr></thead>
             <tbody>
-              <tr><td><code>production</code></td><td>A real user's request through the real system.</td><td>Full side effects. Persists to <code>production-state</code> provenance.</td></tr>
-              <tr><td><code>test</code></td><td>An automated test exercising the agent.</td><td>Side effects are suppressed or replaced with fixtures. Persists to <code>exploratory-state</code>.</td></tr>
-              <tr><td><code>eval</code></td><td>A deliberate evaluation run; an operator asking "how is the system doing?"</td><td>Side effects suppressed. Persists to <code>exploratory-state</code>. Eligible for cohort-tag-driven grading pipelines.</td></tr>
-              <tr><td><code>replay</code></td><td>Replaying prior traffic against a specific lens version or model.</td><td>Side effects suppressed. Persists to <code>exploratory-state</code>. Tagged so replays don't co-mingle with live evaluation.</td></tr>
-              <tr><td><code>local_dev</code></td><td>A developer poking the system on their laptop.</td><td>Side effects suppressed. Persists to <code>exploratory-state</code>. The permissive mode you use during integration work.</td></tr>
+              <tr><td><code>production</code></td><td>A real user's request through the real system.</td><td><code>scheduled_production_eval</code></td></tr>
+              <tr><td><code>test</code></td><td>An automated test exercising the agent.</td><td><code>local_dev</code>, or <code>pre_deploy_gate</code> for a release check</td></tr>
+              <tr><td><code>eval</code></td><td>A deliberate evaluation run; an operator asking "how is the system doing?"</td><td><code>manual_production_run</code>, or <code>pre_deploy_gate</code> for a release check</td></tr>
+              <tr><td><code>replay</code></td><td>Replaying prior traffic against a specific lens version or model.</td><td><code>replay</code></td></tr>
+              <tr><td><code>local_dev</code></td><td>A developer poking the system on their laptop.</td><td><code>local_dev</code></td></tr>
             </tbody>
           </table>
+        </div>
+
+        <p>
+          The mode does three things:
+        </p>
+
+        <ul>
+          <li><strong>Gates.</strong> A gate runs only in the modes its policy lists. The default is <code>production</code> alone.</li>
+          <li><strong>Several models at once.</strong> A routing with a list of models calls them all only in the modes it lists. If it lists none, it calls them all in every mode.</li>
+          <li><strong>The record.</strong> The mode is stored as <code>run_mode</code>, and your retention policy can give each mode its own read window.</li>
+        </ul>
+
+        <div class="guide-callout">
+          <span class="callout-label">Mode and provenance are separate</span>
+          The mode does not decide whether a record counts as production history. Its <code>provenance</code> does, and you set that yourself in the client's <code>substrate</code>. A <code>test</code> record sent with <code>scheduled_production_eval</code> is read as production. Set both. A value that counts as production: <code>scheduled_production_eval</code> or <code>pre_deploy_gate</code>. See <a href="./snapshot#provenance-values">Provenance values</a>.
         </div>
 
         <div class="guide-callout">
@@ -140,8 +156,8 @@
         <p>Two properties fall out of enforcing modes at the wire:</p>
 
         <ul>
-          <li><strong>Substrate integrity.</strong> Your production history stays production. A test that forgot its mode doesn't become a production event when you read it back a month later.</li>
-          <li><strong>Side-effect discipline.</strong> An <code>eval</code> run that touches a downstream system by accident is a serious incident. Fail-closed makes that failure loud instead of silent. The daemon rejects a call with no mode, and modes other than <code>production</code> suppress the side-effect channel.</li>
+          <li><strong>No unlabeled records.</strong> A test that forgot its mode is refused. It cannot slip in as a production event for you to find a month later.</li>
+          <li><strong>One value your own code can act on.</strong> The lens does not send email, move money or call your other systems, so it has no side effects to hold back. Your agent does. Have it check the same mode it sends to the lens, and skip those actions outside <code>production</code>.</li>
         </ul>
 
         <h2 id="how-to-use-it">How to use it</h2>
@@ -150,11 +166,16 @@
 
         <p>The simplest wiring: pass <code>runMode</code> once at client construction. Every call the client makes carries it.</p>
 
-        <pre><code>const client = new HolonographClient({
-  endpoint: "http://127.0.0.1:8080",
-  runMode: process.env.NODE_ENV === "production" ? "production" : "local_dev",
-  lensVersion: "billing-lens/v14",
-  substrate: { /* ... */ }
+        <pre><code>const isProduction = process.env.NODE_ENV === "production";
+
+const client = new HolonographClient({
+  endpoint: "http://127.0.0.1:8787",
+  runMode: isProduction ? "production" : "local_dev",
+  lensVersion,
+  substrate: {
+    /* ... */
+    provenance: isProduction ? "scheduled_production_eval" : "local_dev"
+  }
 });</code></pre>
 
         <h3 id="set-at-the-wire">Set at the wire</h3>
@@ -182,10 +203,10 @@ app.use((req, _res, next) =&gt; {
 
 app.post("/agent", async (req, res) =&gt; {
   const client = new HolonographClient({
-    endpoint: "http://127.0.0.1:8080",
+    endpoint: "http://127.0.0.1:8787",
     runMode: req.holonographRunMode,
-    lensVersion: "billing-lens/v14",
-    substrate: { /* ... */ }
+    lensVersion,
+    substrate: { /* ..., with the provenance that fits this mode */ }
   });
   // …
 });</code></pre>
@@ -193,7 +214,7 @@ app.post("/agent", async (req, res) =&gt; {
         <h3 id="propagate-across-async-and-process-boundaries">Propagate across async and process boundaries</h3>
 
         <p>
-          When work crosses a boundary the client can't reach (a queue, a background job, a message bus), carry the mode as W3C Baggage so the receiver can reconstruct it. Two keys:
+          When work crosses a boundary the client can't reach (a queue, a background job, a message bus), carry the mode across yourself so the receiver can use it. W3C Baggage is a good carrier. The client and the lens do not read or write Baggage, so your code sets these on one side and reads them on the other. By convention, two keys:
         </p>
 
         <div class="guide-table-wrap">
@@ -221,8 +242,8 @@ app.post("/agent", async (req, res) =&gt; {
         </p>
 
         <ul>
-          <li><strong><code>provenance</code> defaults to <code>production-state</code>.</strong> That's what filters non-production modes out of dashboards. If you need them, pass <code>provenance=exploratory-state</code> or <code>provenance=all</code>.</li>
-          <li><strong>Never rely on <code>run_mode</code> as a substitute for side-effect gating.</strong> Modes shape which channel side effects go through, but the guarantee is Holonograph-side. Your agent code should still respect the mode when it exists in scope.</li>
+          <li><strong>Reads default to <code>production-state</code>.</strong> They keep out records whose <code>provenance</code> is not a production one, whatever their mode. If you need them, pass <code>provenance=exploratory-state</code> or <code>provenance=all</code>.</li>
+          <li><strong>The lens makes calls of its own under <code>eval</code>.</strong> With drafting on, its model calls are recorded on surfaces that start with <code>system:</code>. They never count in your agent's results. See <a href="./surface-contracts">Surface contracts</a>.</li>
         </ul>
 
         <h2 id="reference">Reference</h2>
@@ -230,12 +251,12 @@ app.post("/agent", async (req, res) =&gt; {
         <h3 id="fail-closed-behavior">Fail-closed behavior</h3>
 
         <p>
-          The daemon rejects any request that arrives without a valid mode. Concretely:
+          The daemon rejects a request that arrives without a valid mode, with two exceptions: <code>GET /holonograph/health</code>, and <code>POST /v1/traces</code>, where each span carries its own mode. Concretely:
         </p>
 
         <ul>
-          <li>Missing <code>x-holonograph-run-mode</code> header → <code>400</code> with an <code>error</code> message indicating the run mode is required.</li>
-          <li>Unknown value (anything outside the five canonical modes) → <code>400</code> with an <code>error</code> message indicating the value is not one of the accepted modes.</li>
+          <li>Missing <code>x-holonograph-run-mode</code> header → <code>400</code> with <code>"error": "runMode required at entry"</code> and a <code>reason</code>.</li>
+          <li>Unknown value (anything outside the five canonical modes) → the same <code>400</code> with the same message. If you did send a mode, check its spelling.</li>
         </ul>
 
         <p>This is not something you can turn off. It's a property of the daemon, not a policy on top of it.</p>
@@ -244,6 +265,7 @@ app.post("/agent", async (req, res) =&gt; {
 
         <ul>
           <li><code>x-holonograph-run-mode: production | test | eval | replay | local_dev</code></li>
+          <li><code>x-aperture-run-mode</code>: the older name. Still accepted; the newer one wins when both are sent.</li>
         </ul>
 
         <h3 id="baggage-keys">Baggage keys</h3>

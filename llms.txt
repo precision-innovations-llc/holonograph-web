@@ -182,6 +182,7 @@ The operator's manual lives at https://holonograph.ai/guide/. It documents the c
 - 25 Outcome delivery: https://holonograph.ai/guide/outcome-delivery
 - 26 Compaction & husking: https://holonograph.ai/guide/compaction
 - 27 The dashboard: https://holonograph.ai/guide/dashboard
+- 28 Running the lens: https://holonograph.ai/guide/running-the-lens
 
 The Guide is capability-only by design. Deeper technical validation of the underlying methodology is available under NDA.
 

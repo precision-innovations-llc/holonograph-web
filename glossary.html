@@ -66,6 +66,7 @@
     <a href="#sources">The four sources</a>
     <a href="#reading">Reading the change</a>
     <a href="#architecture">Architecture</a>
+    <a href="#acting">Findings &amp; authority</a>
     <a href="#resolution">Resolution &amp; evidence</a>
   </nav>
 
@@ -103,12 +104,34 @@
       <div class="term"><dt>Lens architecture</dt><dd>The instrument sits above the agent at the call boundary and reads every model call in both directions. It is not part of what it measures.</dd></div>
       <div class="term"><dt>Longitudinal store</dt><dd>The append-only record of readings over time. The substrate every trend and reconciliation is computed from.</dd></div>
       <div class="term"><dt>Multiplexer</dt><dd>Cross-vendor comparison on identical terms. One lens reads across providers without resetting the baseline.</dd></div>
-      <div class="term"><dt>Run mode</dt><dd>Whether a call was production or evaluation. Declared, carried, and never inferred; unknown provenance is rejected.</dd></div>
+      <div class="term"><dt>Run mode</dt><dd>What kind of run a call belonged to: production, test, eval, replay or local_dev. Declared, carried, and never inferred; a missing or unknown one is rejected.</dd></div>
       <div class="term"><dt>Sidecar</dt><dd>A complement channel supplying correlation identifiers and substrate context. Context enrichment, never a second observer or a data-ingestion path.</dd></div>
       <div class="term"><dt>Snapshot</dt><dd>A frozen moment of the system, held so a later reading can be compared against it.</dd></div>
       <div class="term"><dt>Substrate column</dt><dd>The structured record a reading is computed from, carrying the control and visibility attributes that route each change to its source.</dd></div>
       <div class="term"><dt>Surface</dt><dd>A named thing under measurement: a response type, a check, a segment. Surfaces are declared so coverage of them can be counted.</dd></div>
       <div class="term"><dt>Surface contract</dt><dd>What a surface declares it will do, held against what it did, so a mismatch is a verdict rather than a surprise.</dd></div>
+    </dl>
+  </section>
+
+  <section class="g-group" id="acting" data-reveal>
+    <h2>Findings &amp; authority</h2>
+    <p class="lede">What the lens asks of the people who run it, and the state a decision has to earn.</p>
+    <dl class="g-list">
+      <div class="term"><dt>Acknowledge</dt><dd>To accept a finding as real and leave it, or, for a tear, to confirm that a model change was expected. Recorded with a name.</dd></div>
+      <div class="term"><dt>Agent token</dt><dd>The agent's own access token. It makes model calls, records what happened and reads the contract; it cannot read records, approve anything or change how the agent is measured.</dd></div>
+      <div class="term"><dt>Alarm</dt><dd>A finding to act on. The louder of the two severities the dashboard shows.</dd></div>
+      <div class="term"><dt>Alert<span class="also">needs-review</span></dt><dd>A finding to look at. It may be a defect or a blind spot.</dd></div>
+      <div class="term"><dt>Attention spine</dt><dd>The one queue every finding arrives in, with one way to triage them all.</dd></div>
+      <div class="term"><dt>Authority</dt><dd>A state held per decision: the declared conditions for acting on it are satisfied on the record. It is derived, never conferred by a person.</dd></div>
+      <div class="term"><dt>Authority state</dt><dd>Where a decision stands: unmapped, mapped, declared, qualifying, granted or suspended.</dd></div>
+      <div class="term"><dt>Finding</dt><dd>One thing the lens noticed, with its evidence. It stays in the queue until someone triages it, even after it stops firing.</dd></div>
+      <div class="term"><dt>Grace period</dt><dd>The time after a license ends during which everything still works, 30 days by default. After it, recording and the agent's calls continue and the rest closes.</dd></div>
+      <div class="term"><dt>Operator</dt><dd>A person who runs the lens: triages findings, approves changes and sets policy.</dd></div>
+      <div class="term"><dt>Proposal</dt><dd>A change a triage decision suggests. It changes nothing until an operator makes it.</dd></div>
+      <div class="term"><dt>Seam</dt><dd>The path from a value whose meaning had to be interpreted, such as a model output, to the decision that acts on it. It can be closed and watched, never removed.</dd></div>
+      <div class="term"><dt>Soak</dt><dd>Watching a seam or a gate on real traffic to learn how it behaves, rather than reasoning about the code.</dd></div>
+      <div class="term"><dt>Tear</dt><dd>A new model appearing behind a decision that held authority, whether the one that answers or the one that judges. The grant is suspended until an operator acknowledges it.</dd></div>
+      <div class="term"><dt>Triage</dt><dd>Deciding what a finding is: a confirmed defect, a false alarm with a reason, or something known and accepted.</dd></div>
     </dl>
   </section>
 

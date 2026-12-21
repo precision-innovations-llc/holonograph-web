@@ -97,6 +97,7 @@
         <li><span class="s-num">25</span><a href="./outcome-delivery" class="s-ttl">Outcome delivery</a></li>
         <li><span class="s-num">26</span><a href="./compaction" class="s-ttl">Compaction &amp; husking</a></li>
         <li><span class="s-num">27</span><a href="./dashboard" class="s-ttl">The dashboard</a></li>
+        <li><span class="s-num">28</span><a href="./running-the-lens" class="s-ttl">Running the lens</a></li>
       </ol>
     </aside>
 
@@ -135,6 +136,19 @@
         </p>
 
         <p>
+          So each agent needs an identity of its own. Point <code>APERTURE_OPERATOR_IDENTITIES_PATH</code> at a JSON file that lists them:
+        </p>
+
+        <pre><code>[
+  { "operatorId": "orders-agent",  "token": "&lt;its token&gt;" },
+  { "operatorId": "billing-agent", "token": "&lt;its token&gt;" }
+]</code></pre>
+
+        <p>
+          Once the file is set, only tokens in it are accepted, so list the main <code>APERTURE_TOKEN</code> as well. These are operator tokens, which open far more than the agent&rsquo;s own token does. The limited token (<code>APERTURE_AGENT_TOKEN</code>) is a single shared one and carries no identity, so agents that use it are not told apart by source. See <a href="./running-the-lens">Running the lens</a> for tokens.
+        </p>
+
+        <p>
           Where no operator identity is established, the single-operator default, the event is left as it came and a client-supplied value stands as plain attribution. The absence of a source means one source, never a fabricated id.
         </p>
 
@@ -168,11 +182,15 @@
 { "source": "orders-agent", "seams": [ ... ], "candidateMap": { ... } }</code></pre>
 
         <p>
-          The declared source is bound to the authenticated identity. A verified operator handing a source that names a different operator is refused with <code>403</code>, so a scanner cannot replace another agent&rsquo;s map. Omit it and the lens uses the verified operator&rsquo;s own id, or the reserved default source where there is no operator identity at all.
+          The declared source is bound to the authenticated identity. A verified operator handing a source that names a different operator is refused with <code>403</code>, so a scanner cannot replace another agent&rsquo;s map. A push is answered with <code>202</code> once it is stored. Omit it and the lens uses the verified operator&rsquo;s own id, or the reserved default source where there is no operator identity at all.
         </p>
 
         <p>
           The registry holds replace-current <em>per source</em> rather than globally, so several agents&rsquo; scans coexist and a push from one never clears another. In the merged read, node identity is the call site, the seam, its version, the direction and the source together, so two agents&rsquo; same-string loci stay distinct.
+        </p>
+
+        <p>
+          To check that a scan arrived, read <code>GET /lens/builder-seams</code>. It gives a summary for each source, and the scans themselves with <code>?full=1</code>. You can also send the source files to <code>POST /lens/builder-seams/scan</code> and let the lens do the scanning.
         </p>
 
         <h3 id="hold-the-agent-constant">Hold the agent constant</h3>

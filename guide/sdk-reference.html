@@ -7,8 +7,8 @@
 <title>SDK reference · The Guide · Holonograph</title>
 <meta name="description" content="The HolonographClient end-to-end: the messages.create → reportOutcome flow, attaching a structured claim so the lens checks your judge deterministically (verdict reliability), plus contract, availability, and the emit modes." />
 <meta name="discloses" content="capability-only" />
-<meta name="reflects-version" content="v0.41.8" />
-<meta name="reflects-client-version" content="0.11.0" />
+<meta name="reflects-version" content="v0.52.3" />
+<meta name="reflects-client-version" content="0.29.1" />
 <meta name="status" content="live" />
 <meta name="sign-off-required" content="false" />
 <link rel="canonical" href="https://holonograph.ai/guide/sdk-reference" />
@@ -99,6 +99,7 @@
         <li><span class="s-num">25</span><a href="./outcome-delivery" class="s-ttl">Outcome delivery</a></li>
         <li><span class="s-num">26</span><a href="./compaction" class="s-ttl">Compaction &amp; husking</a></li>
         <li><span class="s-num">27</span><a href="./dashboard" class="s-ttl">The dashboard</a></li>
+        <li><span class="s-num">28</span><a href="./running-the-lens" class="s-ttl">Running the lens</a></li>
       </ol>
     </aside>
 
@@ -110,7 +111,7 @@
         <p class="guide-meta"></p>
 
         <p class="guide-lede">
-          The <code>HolonographClient</code> is the surface an application, or a coding agent acting through one, uses end-to-end: construct it once, run the call flow (<code>messages.create → handle → reportOutcome</code>), and, when you want the lens to check the judge for you, attach a structured <code>claim</code> to a dimension so a verdict's trustworthiness becomes machine-readable. Two auxiliary namespaces (<code>contract</code>, <code>availability</code>) declare shape and gaps. This chapter documents every method on the client. The package also exports an emit layer, a polling layer, the OTel span writers and the typed error classes, each covered in its own section below or in <a href="./sidecar">Sidecar / OTel integration</a>.
+          The <code>HolonographClient</code> is the surface an application, or a coding agent acting through one, uses end-to-end: construct it once, run the call flow (<code>messages.create → handle → reportOutcome</code>), and, when you want the lens to check the judge for you, attach a structured <code>claim</code> to a dimension so a verdict's trustworthiness becomes machine-readable. Two auxiliary namespaces (<code>contract</code>, <code>availability</code>) declare shape and gaps. The package also exports an emit layer, polling helpers and the typed error classes, each covered in its own section below or in <a href="./sidecar">Sidecar / OTel integration</a>.
         </p>
 
         <h2 id="install">Install</h2>
@@ -122,26 +123,42 @@ pnpm add @holonograph/client
 yarn add @holonograph/client</code></pre>
 
         <p>
-          Single self-contained ES module, <strong>no runtime dependencies</strong>. Targets Node 18+ and any runtime with a global <code>fetch</code>. Fully typed; the package ships its own type declarations.
+          Single self-contained ES module, <strong>no runtime dependencies</strong> in the <code>sync</code> and <code>buffered</code> delivery modes. The <code>otlp</code> and <code>dual</code> modes load OpenTelemetry packages that you install yourself; see <a href="#emit-otlp"><code>emit.otlp</code></a>. Targets Node 18+ and any runtime with a global <code>fetch</code>. Fully typed; the package ships its own type declarations.
         </p>
 
         <h2 id="construct-a-client">Construct a client</h2>
 
         <pre><code>import { HolonographClient } from "@holonograph/client";
 
+const endpoint = "http://127.0.0.1:8787";
+const token = process.env.HOLONOGRAPH_TOKEN;
+
+// The lens version in force, so every record names the contract it ran under.
+const contract = await fetch(`${endpoint}/holonograph/contract`, {
+  headers: { authorization: `Bearer ${token}`, "x-holonograph-run-mode": "production" }
+}).then((r) =&gt; r.json());
+const lensVersion = contract.versionId;
+if (!lensVersion) throw new Error("No lens version. Register a contract first.");
+
 const client = new HolonographClient({
-  endpoint: "http://127.0.0.1:8080",
-  token: process.env.HOLONOGRAPH_TOKEN,
+  endpoint,
+  token,
   runMode: "production",
-  lensVersion: "lv_2026_07_01",
+  lensVersion,
   substrate: {
-    lensVersion: "lv_2026_07_01",
-    lightSourceIdentifier: "anthropic/claude/4",
+    lensVersion,
+    lightSourceIdentifier: "anthropic/claude-sonnet/5",
     runMode: "production",
-    provenance: "production",
-    operatorColumns: {}
+    provenance: "scheduled_production_eval",
+    correlationId: "startup",            // replaced on each call
+    timestamp: new Date().toISOString(), // replaced on each call
+    columns: {}
   }
 });</code></pre>
+
+        <p>
+          A new lens has no version until you <a href="./surface-contracts">register a contract</a>, which takes the operator's token. The version changes when the contract does. Read it again and construct a new client after you register a new contract.
+        </p>
 
         <h3 id="constructor-options">Constructor options</h3>
 
@@ -149,15 +166,27 @@ const client = new HolonographClient({
           <table class="guide-table">
             <thead><tr><th>Option</th><th>Shape</th><th>Notes</th></tr></thead>
             <tbody>
-              <tr><td><code>endpoint</code></td><td>string</td><td>URL where your running Holonograph lens is reachable. The README ships with <code>http://127.0.0.1:8080</code> as its example host.</td></tr>
-              <tr><td><code>token</code></td><td>string (opt)</td><td>Bearer token, when the lens requires one.</td></tr>
+              <tr><td><code>endpoint</code></td><td>string</td><td>URL where your running Holonograph lens is reachable. The server listens on port 8787 unless <code>APERTURE_PORT</code> says otherwise.</td></tr>
+              <tr><td><code>token</code></td><td>string (opt)</td><td>Bearer token, when the lens requires one. Give an agent its own limited token: it can make calls, report outcomes and read the contract, and nothing else, so <code>contract.register</code> and reading events answer <code>403</code>. See <a href="./running-the-lens">Running the lens</a>.</td></tr>
               <tr><td><code>runMode</code></td><td>enum (opt)</td><td>One of the canonical modes (<code>production</code>, <code>test</code>, <code>eval</code>, <code>replay</code>, <code>local_dev</code>). Sent as <code>x-holonograph-run-mode</code> on every request. Can be resolved per-call at request time; see <a href="./run-modes">Run modes</a>.</td></tr>
-              <tr><td><code>lensVersion</code></td><td>string</td><td>Identifier of the lens configuration this client should call under. Pinned into every evaluation event this client produces.</td></tr>
-              <tr><td><code>substrate</code></td><td>object</td><td>The <code>SubstrateSnapshot</code> attached to every event. Carries <code>lensVersion</code>, <code>lightSourceIdentifier</code>, <code>runMode</code>, <code>provenance</code>, and <code>operatorColumns</code>; see below.</td></tr>
+              <tr><td><code>lensVersion</code></td><td>string</td><td>Identifier of the lens configuration this client should call under. Pinned into every evaluation event this client produces. Use the <code>versionId</code> from <code>GET /holonograph/contract</code>. Do not make one up: the lens accepts it, and your records then belong to a version that does not exist.</td></tr>
+              <tr><td><code>substrate</code></td><td>object</td><td>The <code>SubstrateSnapshot</code> attached to every event. The fields are below.</td></tr>
               <tr><td><code>emit</code></td><td>object (opt)</td><td>Delivery mode + buffering configuration for evaluation events. Four modes (<code>sync</code>, <code>buffered</code>, <code>otlp</code>, <code>dual</code>) trade caller latency against throughput and export path. Defaults to <code>{ mode: "sync" }</code>. See <a href="#delivery-modes">Delivery modes</a> below.</td></tr>
+              <tr><td><code>captureRawRequest</code></td><td>boolean (opt)</td><td>Store the request, which is your prompt, with each record. Default <code>false</code>, so prompts are not kept. Fixtures made from a record, live multiplex runs and the reads that compare a judge with its prompt all need it.</td></tr>
+              <tr><td><code>onUnknownColumn</code></td><td>enum (opt)</td><td>What to do with a column the contract does not declare: <code>warn</code> (default, still sent), <code>throw</code>, or <code>ignore</code>.</td></tr>
+              <tr><td><code>captureCallSite</code></td><td>boolean (opt)</td><td>Record which line of your code made each call. Default <code>true</code>. Set <code>false</code> to keep source paths out of the record.</td></tr>
+              <tr><td><code>callSiteSkipFrames</code></td><td>number (opt)</td><td>How many wrapper functions to skip when finding that line. Default 0.</td></tr>
+              <tr><td><code>dispatchTimeoutMs</code></td><td>number (opt)</td><td>Longest wait for a model call, including any gate retries. Default 300000.</td></tr>
+              <tr><td><code>timeoutMs</code></td><td>number (opt)</td><td>Longest wait for any other request. Default 10000.</td></tr>
+              <tr><td><code>onCoverageDivergence</code></td><td>enum (opt)</td><td>Whether to log a line when the columns you send differ from the ones your contract declares: <code>warn</code> (default) or <code>ignore</code>. Checked once per client, in <code>sync</code> mode only.</td></tr>
+              <tr><td><code>fetch</code></td><td>function (opt)</td><td>A <code>fetch</code> of your own, for tests or an unusual runtime.</td></tr>
             </tbody>
           </table>
         </div>
+
+        <p>
+          The two timeouts and <code>onCoverageDivergence</code> work in client 0.29.1, but its types do not list them yet.
+        </p>
 
         <h3 id="the-substrate-object">The <code>substrate</code> object</h3>
 
@@ -166,10 +195,11 @@ const client = new HolonographClient({
             <thead><tr><th>Field</th><th>Shape</th><th>Notes</th></tr></thead>
             <tbody>
               <tr><td><code>lensVersion</code></td><td>string</td><td>Which lens configuration was in effect.</td></tr>
-              <tr><td><code>lightSourceIdentifier</code></td><td>string</td><td>Which model produced the output, as <code>vendor/family/version</code>, with an optional fourth <code>keyId</code> segment. A two-segment value is rejected.</td></tr>
-              <tr><td><code>runMode</code></td><td>enum</td><td>Which run mode the evaluation ran under.</td></tr>
-              <tr><td><code>provenance</code></td><td>string</td><td>Origin category of the run; see <a href="./substrate-columns">Substrate columns</a>.</td></tr>
-              <tr><td><code>operatorColumns</code></td><td>object</td><td>The operator-declared deployment-state columns, keyed by column id. For example: <code>{ prompt_hash: "v2-sha256-…", tool_schema_version: "3.1.0" }</code>.</td></tr>
+              <tr><td><code>lightSourceIdentifier</code></td><td>string</td><td>Which model produced the output, as exactly <code>vendor/family/version</code>. Replaced on each call by the model that answered.</td></tr>
+              <tr><td><code>runMode</code></td><td>enum</td><td>Which run mode the evaluation ran under. Replaced on each call by the mode it ran in.</td></tr>
+              <tr><td><code>provenance</code></td><td>enum</td><td>Where the records come from. <code>scheduled_production_eval</code> for production traffic, <code>local_dev</code> for your laptop; the rest are in <a href="./snapshot#provenance-values">Provenance values</a>. The lens does not derive it from the run mode, so set both.</td></tr>
+              <tr><td><code>correlationId</code>, <code>timestamp</code></td><td>string</td><td>Required by the type, and replaced on each call. <code>timestamp</code> is ISO 8601.</td></tr>
+              <tr><td><code>columns</code></td><td>object</td><td>Your declared <a href="./substrate-columns">substrate columns</a>, keyed by column id, with string values. For example: <code>{ prompt_hash: "v2-sha256-…", tool_schema_version: "3.1.0" }</code>. Use <code>{}</code> when there are none.</td></tr>
             </tbody>
           </table>
         </div>
@@ -197,10 +227,10 @@ const client = new HolonographClient({
         <h3 id="configuration">Configuration</h3>
 
         <pre><code>const client = new HolonographClient({
-  endpoint: "http://127.0.0.1:8080",
+  endpoint: "http://127.0.0.1:8787",
   runMode: "production",
-  lensVersion: "lv_2026_07_01",
-  substrate: { /* ... */ },
+  lensVersion,
+  substrate: { /* as above */ },
   emit: {
     mode: "dual",
     bufferSize: 2048,
@@ -213,7 +243,7 @@ const client = new HolonographClient({
       maxQueueSize: 4096
     },
     onWindow: (w) =&gt; metrics.record(w),
-    onFlushError: (err, event) =&gt; log.warn("flush failed", { err, event }),
+    onFlushError: (err) =&gt; log.warn("flush failed", { err }),
     onExtremeSustainedLoad: (e) =&gt; alerts.page("holonograph drop rate elevated", e)
   }
 });</code></pre>
@@ -223,13 +253,15 @@ const client = new HolonographClient({
             <thead><tr><th>Field</th><th>Shape</th><th>Notes</th></tr></thead>
             <tbody>
               <tr><td><code>mode</code></td><td>enum</td><td>One of <code>sync</code>, <code>buffered</code>, <code>otlp</code>, <code>dual</code>. Default <code>sync</code>.</td></tr>
-              <tr><td><code>bufferSize</code></td><td>number (opt)</td><td>Max events held in the ring buffer at once. Default 2048. Once full, the oldest events are dropped and counted.</td></tr>
+              <tr><td><code>bufferSize</code></td><td>number (opt)</td><td>Max events held in the ring buffer at once. Default 2048. Once full, new events are dropped and counted; the ones already waiting are kept.</td></tr>
               <tr><td><code>flushIntervalMs</code></td><td>number (opt)</td><td>How often the buffer is drained to the wire. Default 1000ms.</td></tr>
               <tr><td><code>sentinelIntervalMs</code></td><td>number (opt)</td><td>How often a session-liveness sentinel span is emitted on span-carrying channels. Default 30000ms.</td></tr>
               <tr><td><code>windowMs</code></td><td>number (opt)</td><td>Length of one completeness-accounting window. Default 10000ms.</td></tr>
-              <tr><td><code>otlp</code></td><td>object (opt)</td><td>OTLP/HTTP traces endpoint configuration. Required for <code>otlp</code> and <code>dual</code> modes; see below.</td></tr>
+              <tr><td><code>otlp</code></td><td>object (opt)</td><td>OTLP/HTTP traces configuration, for the <code>otlp</code> and <code>dual</code> modes; see below.</td></tr>
+              <tr><td><code>deployment</code></td><td>enum (opt)</td><td><code>persistent</code> (default) or <code>serverless</code>. Use <code>serverless</code> when a client is built for each request. It needs a <code>streamId</code>, and sends no session sentinels.</td></tr>
+              <tr><td><code>streamId</code></td><td>string (opt)</td><td>A stable name for this emitter. Generated when you leave it out, and required under <code>serverless</code>.</td></tr>
               <tr><td><code>onWindow</code></td><td>function (opt)</td><td>Called once per completed accounting window with the window's <code>CompletenessWindow</code> snapshot.</td></tr>
-              <tr><td><code>onFlushError</code></td><td>function (opt)</td><td>Called on per-event flush failures under buffered modes. Default <code>console.warn</code>. Under <code>sync</code> mode, flush errors throw at the call site instead.</td></tr>
+              <tr><td><code>onFlushError</code></td><td>function (opt)</td><td>Called with the error on each flush failure under buffered modes. Default <code>console.warn</code>. Under <code>sync</code> mode, flush errors throw at the call site instead.</td></tr>
               <tr><td><code>extremeSustainedLoad</code></td><td>object (opt)</td><td><code>{ dropRateThreshold?: number, sustainedForMs?: number }</code>. When drops exceed the rate for the sustained duration, <code>onExtremeSustainedLoad</code> fires. Default 1% for 60000ms.</td></tr>
               <tr><td><code>onExtremeSustainedLoad</code></td><td>function (opt)</td><td>Called when the extreme-load condition is met. Route to your alerting.</td></tr>
             </tbody>
@@ -238,11 +270,18 @@ const client = new HolonographClient({
 
         <h3 id="emit-otlp"><code>emit.otlp</code></h3>
 
+        <p>
+          These modes need four packages beside the client. Without them, delivery fails and <code>onFlushError</code> reports it:
+        </p>
+
+        <pre><code>npm install @opentelemetry/api @opentelemetry/core @opentelemetry/resources \
+  @opentelemetry/sdk-trace-base @opentelemetry/exporter-trace-otlp-http</code></pre>
+
         <div class="guide-table-wrap">
           <table class="guide-table">
             <thead><tr><th>Field</th><th>Shape</th><th>Notes</th></tr></thead>
             <tbody>
-              <tr><td><code>endpoint</code></td><td>string</td><td>OTLP/HTTP traces URL. For example, <code>http://127.0.0.1:4318/v1/traces</code>.</td></tr>
+              <tr><td><code>endpoint</code></td><td>string (opt)</td><td>OTLP/HTTP traces URL. For a collector, <code>http://127.0.0.1:4318/v1/traces</code>, which is also where the exporter sends by default. For the lens itself, <code>http://127.0.0.1:8787/v1/traces</code>, once <a href="./sidecar">its trace route is on</a>.</td></tr>
               <tr><td><code>headers</code></td><td>object (opt)</td><td>Extra request headers on the OTLP export (auth tokens, tenant hints, whatever your collector expects).</td></tr>
               <tr><td><code>maxQueueSize</code></td><td>number (opt)</td><td>OTLP processor queue size. Defaults to <code>2 × bufferSize</code>.</td></tr>
               <tr><td><code>resourceAttributes</code></td><td>object (opt)</td><td>String attributes merged into the span resource, for example <code>service.name</code> or <code>deployment.environment</code>. Your keys win over the default <code>service.name: holonograph-client</code>. Keys under <code>holonograph.*</code> are ignored: the SDK owns them.</td></tr>
@@ -264,7 +303,7 @@ if (window?.biasFlag) {
 
         <h4><code>client.completenessWindow(): CompletenessWindow | null</code></h4>
 
-        <p>Returns the current window's snapshot. Returns <code>null</code> under <code>sync</code> mode (no buffer, nothing to account for).</p>
+        <p>Returns the current window's snapshot. Returns <code>null</code> under <code>sync</code> mode (no buffer, nothing to account for) and when nothing has been sent in the window.</p>
 
         <div class="guide-table-wrap">
           <table class="guide-table">
@@ -276,8 +315,9 @@ if (window?.biasFlag) {
               <tr><td><code>dropped</code></td><td>number</td><td>Events dropped at the buffer boundary (ingress-time bound).</td></tr>
               <tr><td><code>delivered</code></td><td>number</td><td>Events successfully egressed across all drain channels.</td></tr>
               <tr><td><code>failed</code></td><td>number</td><td>Events that reached a drain channel but the wire rejected.</td></tr>
-              <tr><td><code>channels</code></td><td>object</td><td>Per-channel breakdown (<code>http</code>, <code>otlp</code>), each with <code>{ attempted, delivered, failed }</code>. Distinguishes <code>/lens/events</code> loss from OTLP-export loss.</td></tr>
-              <tr><td><code>completenessLowerBound</code></td><td>number</td><td>The ratio <code>(offered − dropped) / offered</code>. A window's floor coverage.</td></tr>
+              <tr><td><code>channels</code></td><td>object</td><td>Per-channel breakdown (<code>http</code>, <code>otlp</code>), each with <code>{ attempted, delivered, failed, sampled?, uncertain? }</code>. Distinguishes <code>/lens/events</code> loss from OTLP-export loss.</td></tr>
+              <tr><td><code>sampled</code>, <code>uncertain</code></td><td>number (opt)</td><td>Failures that were the server's sampling cap at work, and exports whose arrival cannot be confirmed.</td></tr>
+              <tr><td><code>completenessLowerBound</code></td><td>number</td><td>The share of the window's events that got past the buffer, from 0 to 1. Anything below 1 means events were dropped.</td></tr>
               <tr><td><code>biasFlag</code></td><td>boolean</td><td><code>true</code> when drops occurred in the window. Signals the sample can no longer be treated as random over this interval.</td></tr>
             </tbody>
           </table>
@@ -301,15 +341,19 @@ if (window?.biasFlag) {
 
         <h2 id="the-call-flow">The call flow</h2>
 
-        <p>One evaluation is three calls: <code>messages.create</code>, then use <code>.result</code>, then <code>.reportOutcome(...)</code>.</p>
+        <p>One evaluation is three steps: <code>messages.create</code>, then use the answer, then <code>.reportOutcome(...)</code>.</p>
 
         <pre><code>const handle = await client.messages.create({
   surfaceId: "classify-intent",
-  messages: [{ role: "user", content: "why was I charged twice?" }],
-  tools: [ /* ... */ ]
+  messages: [{ role: "user", content: [{ kind: "text", text: "why was I charged twice?" }] }]
 });
 
-const answer = handle.result;             // read/act on the model's response
+const { result } = handle.result;         // the model's response
+if (!result.ok) throw new Error(result.error.message);
+const answer = result.content
+  .filter((block) =&gt; block.kind === "text")
+  .map((block) =&gt; block.text)
+  .join("");
 const isCorrect = grade(answer);          // your evaluation logic
 
 const eventId = await handle.reportOutcome({
@@ -323,11 +367,11 @@ const eventId = await handle.reportOutcome({
 });                                       // the primary event's id</code></pre>
 
         <p>
-          <code>messages.create()</code> mediates the model call and returns a handle. <code>handle.result</code> is the response you use in your agent. <code>handle.reportOutcome()</code> closes the loop; it persists the evaluation event that binds this call into your history and returns that event's id. Discard the id for a synchronous judge; keep it when a verdict arrives later and has to name its subject.
+          <code>messages.create()</code> mediates the model call and returns a handle. <code>handle.result</code> is the whole reply from the lens: the call's ids, any gate outcome, and the model's response in <code>handle.result.result</code>. A vendor error does not throw. It arrives there with <code>ok: false</code>, so check <code>ok</code> before you read <code>content</code>. <code>handle.reportOutcome()</code> closes the loop; it persists the evaluation event that binds this call into your history and returns that event's id. Discard the id for a synchronous judge; keep it when a verdict arrives later and has to name its subject.
         </p>
 
         <p>
-          On the wire those are two endpoints: <code>POST /aperture/messages</code>, which mediates the call and returns the record, and <code>POST /lens/events</code>, which commits the event the client assembles from it. The server holds nothing between them. That is why outcome reporting is a post of a complete event rather than a write against a call the server is remembering, and why a client in another language needs only those two paths.
+          On the wire those are two endpoints: <code>POST /holonograph/messages</code>, which mediates the call and returns the record, and <code>POST /lens/events</code>, which commits the event the client assembles from it. The server holds nothing between them. That is why outcome reporting is a post of a complete event rather than a write against a call the server is remembering, and why a client in another language needs only those two paths.
         </p>
 
         <h3 id="messages-create-req"><code>messages.create(req)</code></h3>
@@ -340,18 +384,19 @@ const eventId = await handle.reportOutcome({
           <table class="guide-table">
             <thead><tr><th>Field</th><th>Shape</th><th>Notes</th></tr></thead>
             <tbody>
-              <tr><td><code>surfaceId</code></td><td>string (req)</td><td>The surface this call belongs to. Must exist on the active contract.</td></tr>
-              <tr><td><code>messages[]</code></td><td>array (req)</td><td>The conversation turns.</td></tr>
-              <tr><td><code>system</code></td><td>string (opt)</td><td>System prompt.</td></tr>
-              <tr><td><code>systemOverride</code></td><td>string (opt)</td><td>Overrides the system prompt for this call only.</td></tr>
+              <tr><td><code>surfaceId</code></td><td>string (req)</td><td>The surface this call belongs to. One with no routing is served on the override or the default model, with no gates, and the reply carries <code>unroutedSurface: true</code>.</td></tr>
+              <tr><td><code>messages[]</code></td><td>array (req)</td><td>The conversation turns. <code>content</code> is a list of blocks, for example <code>[{ kind: "text", text: "..." }]</code>. A plain string is refused.</td></tr>
+              <tr><td><code>system</code></td><td>block[] (opt)</td><td>System prompt, as a list of blocks.</td></tr>
+              <tr><td><code>systemOverride</code></td><td>string (opt)</td><td>Overrides the system prompt for this call only. A plain string.</td></tr>
               <tr><td><code>additionalSkills</code></td><td>string[] (opt)</td><td>Extra skills to inject for this call.</td></tr>
               <tr><td><code>additionalContextTags</code></td><td>string[] (opt)</td><td>Extra context tags this call should carry.</td></tr>
-              <tr><td><code>lightSourceIdOverride</code></td><td>string (opt)</td><td>Overrides the surface's default routing to a specific vendor.</td></tr>
+              <tr><td><code>lightSourceIdOverride</code></td><td>string (opt)</td><td>Sends this call to a specific model, as <code>vendor/family/version</code>. A fourth segment may name the vendor key to use.</td></tr>
               <tr><td><code>maxOutputTokens</code></td><td>number (opt)</td><td>Cap on the model's output length.</td></tr>
-              <tr><td><code>temperature</code></td><td>number (opt)</td><td>Model sampling temperature.</td></tr>
-              <tr><td><code>tools</code></td><td>array (opt)</td><td>Tool declarations for the model to invoke.</td></tr>
-              <tr><td><code>toolChoice</code></td><td>object (opt)</td><td>Which tool the model must invoke, if any.</td></tr>
-              <tr><td><code>cacheControl</code></td><td>object (opt)</td><td>Caching hints for the model provider.</td></tr>
+              <tr><td><code>temperature</code></td><td>number (opt)</td><td>Model sampling temperature, 0 to 2.</td></tr>
+              <tr><td><code>tools</code></td><td>array (opt)</td><td>Tool declarations: <code>{ name, description?, input_schema }</code>.</td></tr>
+              <tr><td><code>toolChoice</code></td><td>object (opt)</td><td><code>{ type: "auto" }</code>, <code>"any"</code> or <code>"none"</code>, or <code>{ type: "tool", name: "..." }</code>.</td></tr>
+              <tr><td><code>cacheControl</code></td><td><code>"on"</code> or <code>"off"</code> (opt)</td><td>Whether to use the vendor's prompt cache.</td></tr>
+              <tr><td><code>vendorOptions</code></td><td>object (opt)</td><td>Options only that vendor has. A key outside the vendor's allowed list is a <code>400</code>.</td></tr>
               <tr><td><code>correlationId</code></td><td>string (opt)</td><td>Pass one in to bind this call to a prior call's correlation. Otherwise generated.</td></tr>
             </tbody>
           </table>
@@ -365,8 +410,8 @@ const eventId = await handle.reportOutcome({
           <table class="guide-table">
             <thead><tr><th>Member</th><th>Shape</th><th>Notes</th></tr></thead>
             <tbody>
-              <tr><td><code>.result</code></td><td>object</td><td>The primary model's response. Use this as the answer in your agent.</td></tr>
-              <tr><td><code>.observerRecords[]</code></td><td>array</td><td>Under multiplex routing, the observer vendors' captured records. Empty when not multiplexing.</td></tr>
+              <tr><td><code>.result</code></td><td>object</td><td>The reply from the lens. The primary model's response is <code>.result.result</code>; the other fields are in <a href="./mediating-lens#reading-the-output">The mediating lens</a>.</td></tr>
+              <tr><td><code>.observerRecords</code></td><td>array (opt)</td><td>Under multiplex routing, the observer models' captured records. <code>undefined</code> when not multiplexing.</td></tr>
               <tr><td><code>.reportOutcome(outcome)</code></td><td>method &rarr; <code>Promise&lt;string&gt;</code></td><td>Persist the evaluation event that closes this call. Resolves to the <strong>primary event's id</strong>: the event carrying the light snapshot, the dimensions and any <code>judge.pending</code> tag. Observer-event ids are not returned.</td></tr>
               <tr><td><code>.gradeObserver(recordOrId, outcome)</code></td><td>method</td><td>Attach grades to a cross-vendor observer call before reporting, when the lens returned observer records. Call this <em>before</em> <code>reportOutcome</code>.</td></tr>
             </tbody>
@@ -379,13 +424,15 @@ const eventId = await handle.reportOutcome({
           <table class="guide-table">
             <thead><tr><th>Field</th><th>Shape</th><th>Notes</th></tr></thead>
             <tbody>
-              <tr><td><code>dimensions[]</code></td><td>array (req)</td><td>One entry per dimension declared on the surface. Each entry: <code>{ dimensionId, passed, expected, actual }</code>.</td></tr>
-              <tr><td><code>cohortTags[]</code></td><td>string[] (opt)</td><td>Discrete labels to slice on later. For diagnostic substrate columns, use the <code>&lt;column.id&gt;=&lt;value&gt;</code> form.</td></tr>
-              <tr><td><code>sideEffects[]</code></td><td>array (opt)</td><td>Any downstream actions this call triggered; useful for correlated fixtures and lessons later.</td></tr>
-              <tr><td><code>fixtureId</code></td><td>string (opt)</td><td>The fixture this call satisfied, when the call was run as part of a conformance check. Omit it on a production call and the client derives a synthetic id from the correlation id.</td></tr>
-              <tr><td><code>eventId</code></td><td>string (opt)</td><td>Pre-generate the primary event's id instead of letting <code>reportOutcome</code> mint one. Format it with <code>newEventId</code> from the types package. Use it to hand an async judge worker the subject-event id before the event is written, or to keep a client-side fail-open landing under a known id. The store is keep-first, so re-posting the same id is a no-op. Observer events always mint their own.</td></tr>
+              <tr><td><code>dimensions[]</code></td><td>array (req)</td><td>One entry per dimension declared on the surface. Each entry needs <code>dimensionId</code>, <code>passed</code>, <code>expected</code> and <code>actual</code>; the rest are below.</td></tr>
+              <tr><td><code>cohortTags[]</code></td><td>string[] (opt)</td><td>Discrete labels to slice on later, such as <code>customer-tier=enterprise</code>.</td></tr>
+              <tr><td><code>substrateColumns</code></td><td>object (opt)</td><td><a href="./substrate-columns">Substrate columns</a> for this record alone, with string values. This is how to send a <code>diagnostic</code> or <code>identifier</code> column. A name the lens reserves makes the call throw.</td></tr>
+              <tr><td><code>sideEffects[]</code></td><td>array (opt)</td><td>Any downstream actions this call triggered, each as <code>{ kind, passed, details? }</code>.</td></tr>
+              <tr><td><code>fixtureId</code></td><td>string (opt)</td><td>The fixture this call satisfied, when the call was run as part of a conformance check. Omit it on a production call and the client fills in <code>production:&lt;callId&gt;</code>.</td></tr>
+              <tr><td><code>eventId</code></td><td>string (opt)</td><td>Pre-generate the primary event's id instead of letting <code>reportOutcome</code> mint one. Format it with <code>newEventId</code> from <code>@holonograph/types-public</code>. Use it to hand an async judge worker the subject-event id before the event is written, or to keep a client-side fail-open landing under a known id. The store is keep-first, so re-posting the same id is a no-op. Observer events always mint their own.</td></tr>
               <tr><td><code>judgeIdentity</code></td><td>object (opt)</td><td>The judge lens that produced this outcome, for <code>llm-judge</code> dimensions. Take it from the scorer's <code>ScoringResult.judgeIdentity</code>; the SDK stamps it into the reserved <code>judge.*</code> substrate columns so variance analyses can separate a judge change from a producer change. A <code>lensVersion</code> string alone under-specifies it. Omit for <code>exact-match</code>.</td></tr>
               <tr><td><code>rubricDispatch</code></td><td>object (opt)</td><td>The resolved facet-scoped rubric for this outcome, when the dimension declares <code>rubricDispatch</code>. Take it from the scorer's <code>ScoringResult.rubricDispatch</code>; the SDK stamps <code>judge.rubric_source</code>, <code>judge.rubric_facet</code> and <code>judge.rubric_default_reason</code>, which is what makes the default-versus-bespoke split countable. Omit for single-rubric dimensions.</td></tr>
+              <tr><td><code>exchange[]</code></td><td>array (opt)</td><td>Stamps for a hop between two agents; see <a href="#marking-a-hop-between-agents">Marking a hop between agents</a>.</td></tr>
             </tbody>
           </table>
         </div>
@@ -398,8 +445,11 @@ const eventId = await handle.reportOutcome({
             <tbody>
               <tr><td><code>dimensionId</code></td><td>string</td><td>Must match a dimension declared on the surface's contract.</td></tr>
               <tr><td><code>passed</code></td><td>boolean</td><td>Whether the dimension passed the evaluation.</td></tr>
-              <tr><td><code>expected</code></td><td>string</td><td>What good looked like: the expected shape of the response.</td></tr>
-              <tr><td><code>actual</code></td><td>string</td><td>What the model actually produced (or a short summary).</td></tr>
+              <tr><td><code>expected</code></td><td>any</td><td>What good looked like: the expected shape of the response.</td></tr>
+              <tr><td><code>actual</code></td><td>any</td><td>What the model actually produced (or a short summary).</td></tr>
+              <tr><td><code>score</code></td><td>number (opt)</td><td>The numeric score, on the scale of the dimension's <code>scoring</code>. Send it for every <code>llm-judge</code> dimension: the drift and variance reads work on scores.</td></tr>
+              <tr><td><code>rationale</code></td><td>string (opt)</td><td>Why the judge scored it that way.</td></tr>
+              <tr><td><code>judge</code></td><td>object (opt)</td><td>Which judge scored this dimension: <code>model</code>, <code>rubricHash</code>, <code>contextScope</code>. Send it when one record carries several judgments, so a change of judge can be told from a change in your agent.</td></tr>
               <tr><td><code>claim</code></td><td>object (opt)</td><td>What the judge <em>asserted</em>, as fields the lens can verify, for the verdict-reliability layer to check (see below). A <code>JudgeClaimReport</code>; omit it and the dimension is simply not claim-instrumented.</td></tr>
             </tbody>
           </table>
@@ -418,7 +468,7 @@ const eventId = await handle.reportOutcome({
         </p>
 
         <p>
-          A score is only as trustworthy as the judge that produced it, and an LLM judge can misread its own input: accuse the model of inventing a value that was sitting in a tool result, or of skipping a tool it actually called. The lens catches that <strong>deterministically</strong>, but only if the judge hands it a structured claim to check, instead of burying the accusation in prose. Attach a <code>claim</code> to any judged dimension:
+          A score is only as trustworthy as the judge that produced it, and an LLM judge can misread its own input: accuse the model of inventing a value that was sitting in a tool result, or of skipping a tool it actually called. The lens catches that <strong>deterministically</strong>, but only if the judge hands it a structured claim to check, instead of burying the accusation in prose. Attach a <code>claim</code> to any judged dimension, and construct the client with <code>captureRawRequest: true</code>. Without the stored request, the lens cannot see what the model read and can settle very little:
         </p>
 
         <pre><code>await handle.reportOutcome({
@@ -443,14 +493,14 @@ const eventId = await handle.reportOutcome({
 });</code></pre>
 
         <p>
-          The lens checks each assertion <strong>against the captured call</strong>. Is the accused value actually absent from everything the model read? Was that tool really never invoked, anywhere across the whole conversation? It reports, per assertion, whether the record <strong>corroborates</strong> or <strong>contradicts</strong> the judge. A contradiction is the loud case: the judge's verdict rested on something it misread, so that score cannot be trusted. Two assertion kinds ship today:
+          The lens checks each assertion <strong>against the captured call</strong>. Is the accused value actually absent from everything the model read? Was that tool really never invoked, anywhere across the whole conversation? It reports, per assertion, whether the record <strong>corroborates</strong> or <strong>contradicts</strong> the judge. A contradiction is the loud case: the judge's verdict rested on something it misread, so that score cannot be trusted. Checking the prompt needs the prompt: turn on <code>captureRawRequest</code>. Without it, a claim about the prompt is reported as not checked, and only claims about the answer are looked up. Two assertion kinds ship today:
         </p>
 
         <div class="guide-table-wrap">
           <table class="guide-table">
             <thead><tr><th>Assertion kind</th><th>Shape</th><th>What the lens verifies</th></tr></thead>
             <tbody>
-              <tr><td><code>datum-absent</code></td><td><code>{ datum, reference? }</code></td><td>A value the judge says was fabricated. It splits the accused <code>datum</code> from the optional <code>reference</code> the judge measured against, so the lens verifies the accusation, never the yardstick.</td></tr>
+              <tr><td><code>datum-absent</code></td><td><code>{ datum, reference?, direction? }</code></td><td>A value the judge says was fabricated. It splits the accused <code>datum</code> from the optional <code>reference</code> the judge measured against, so the lens verifies the accusation, never the yardstick. <code>direction</code> is <code>commission</code> when the model made the value up, or <code>omission</code> when it left one out.</td></tr>
               <tr><td><code>tool-not-invoked</code></td><td><code>{ tool }</code></td><td>A tool the judge says was never called. The check reads the whole captured conversation, so a call made in an earlier turn still counts.</td></tr>
             </tbody>
           </table>
@@ -463,17 +513,21 @@ const eventId = await handle.reportOutcome({
         <h3 id="reading-it-back-the-pre-action-check">Reading it back: the pre-action check</h3>
 
         <p>
-          This is the read to run <em>before</em> you act on a verdict, before a coding agent decides a fix, escalates, or trusts a green board. Rather than take one score at face value, read the reliability layer over a window and let the record decide whether the verdict is safe to act on. There is no dedicated client method yet; use <code>client.callDirectly</code> or a plain <code>fetch</code> against your lens <code>endpoint</code>.
+          This is the read to run <em>before</em> you act on a verdict, before a coding agent decides a fix, escalates, or trusts a green board. Rather than take one score at face value, read the reliability layer over a window and let the record decide whether the verdict is safe to act on. There is no dedicated client method yet; use a plain <code>fetch</code> against your lens <code>endpoint</code>, with the operator's token. An agent's own token cannot read it.
         </p>
 
         <pre><code>GET /holonograph/verdict-reliability?surfaceId=&lt;id&gt;&amp;since=&lt;iso&gt;&amp;until=&lt;iso&gt;</code></pre>
+
+        <p>
+          Without <code>since</code>, it covers the read window of your <a href="./compaction">retention policy</a>, 30 days by default.
+        </p>
 
         <div class="guide-table-wrap">
           <table class="guide-table">
             <thead><tr><th>Field</th><th>Shape</th><th>Notes</th></tr></thead>
             <tbody>
               <tr><td><code>eventCount</code></td><td>number</td><td>Evaluation events in the window.</td></tr>
-              <tr><td><code>tierTally</code></td><td>object</td><td>How many verdicts fell into each reliability tier.</td></tr>
+              <tr><td><code>tierTally</code></td><td>object</td><td>How many verdicts fell into each tier: <code>trust</code> (the record supports the judge), <code>question</code> (it contradicts the judge, or could not confirm it), <code>review</code> (nothing in the record could settle it), and the <code>total</code>.</td></tr>
               <tr><td><code>flagged[]</code></td><td>array</td><td>The verdicts the layer flagged as not safe to act on at face value: a judge the record <em>contradicted</em> is the loud case.</td></tr>
               <tr><td><code>trustDrivers</code></td><td>object</td><td>What most moved reliability over the window.</td></tr>
               <tr><td><code>corpusRates</code></td><td>object</td><td>Per-predicate firing rates from the reliability corpus (see below).</td></tr>
@@ -484,47 +538,56 @@ const eventId = await handle.reportOutcome({
         <h3 id="has-the-scale-stopped-discriminating-the-saturation-read">Has the scale stopped discriminating? The saturation read</h3>
 
         <p>
-          One entry in that corpus is worth an agent's attention before it trusts a numeric score: <code>saturating-anchor-regime</code>. It reports a <strong>candidate</strong> when a reading has come to rest at an anchor, so distinct inputs stop being told apart. It is a candidate, not a settled verdict: the read names the measurement that would confirm or discharge it. An agent reading a graded score should check this first: when the candidate is present, rank by the reliability tier, not the score magnitude.
+          A judge that gives nearly everything the same score has stopped telling good answers from bad ones. <code>POST /lens/saturation/audit</code> checks one judged dimension for that. It looks at whether the judge marks an answer down when the answer used the wrong grounding, so the dimension must declare <code>expectsGrounding</code>. See <a href="./rubric-coverage">Rubric coverage</a> for how to read the verdict.
+        </p>
+
+        <pre><code>POST /lens/saturation/audit
+{ "surfaceId": "classify-intent", "dimensionId": "correctness" }</code></pre>
+
+        <p>
+          If the judge turns out to be blind to the misuse, do not rank by its score. Fix the rubric first.
         </p>
 
         <div class="guide-callout">
           <span class="callout-label">What this read gives you</span>
-          The read reports the condition on the event as a candidate, not a settled verdict, and does not pass the number through as an ordinary score. Where a surface is declared as separate facets, each is attributed on its own, and where two co-transition the read names the aliasing rather than guessing between them.
+          The reliability corpus also lists an entry named <code>saturating-anchor-regime</code>. In 0.52.3 this read never fills it in, so it always says <code>not-applicable</code>. Do not take that as a clean result; use the audit above.
         </div>
 
         <h3 id="multiplex-grade-the-observers">Multiplex: grade the observers</h3>
 
         <p>
-          When the surface's contract routes to more than one vendor, the primary's response comes back as <code>handle.result</code> and the observers' captured records come back as <code>handle.observerRecords[]</code>. Grade the observers <em>before</em> <code>reportOutcome</code> so all vendors' outcomes land in the same evaluation.
+          When the surface's contract routes to more than one vendor, the primary's response comes back in <code>handle.result</code> and the observers' captured records come back as <code>handle.observerRecords</code>. Grade the observers <em>before</em> <code>reportOutcome</code> so all vendors' outcomes land in the same evaluation.
         </p>
 
-        <pre><code>for (const rec of handle.observerRecords) {
+        <pre><code>for (const rec of handle.observerRecords ?? []) {
+  if (!rec.ok) continue;                  // this observer's vendor call failed
+  const text = textOf(rec.light.rawResponse); // the vendor's own response shape
   await handle.gradeObserver(rec, {
     dimensions: [{
       dimensionId: "correctness",
-      passed: isCorrect(rec.result),
+      passed: isCorrect(text),
       expected: "a correct answer to the user's question",
-      actual: summarize(rec.result)
+      actual: text
     }]
   });
 }
 await handle.reportOutcome({
   dimensions: [{
     dimensionId: "correctness",
-    passed: isCorrect(handle.result),
+    passed: isCorrect(answer),
     expected: "a correct answer to the user's question",
-    actual: summarize(handle.result)
+    actual: answer
   }]
 });</code></pre>
 
-        <p>See <a href="./multiplexer">The multiplexer</a> for how routings are declared.</p>
+        <p><code>textOf</code> is yours to write: an observer record holds the vendor's response as it came. See <a href="./multiplexer">The multiplexer</a> for how routings are declared.</p>
 
         <h2 id="contract">Contract</h2>
 
         <h3 id="contract-register-contract"><code>contract.register(contract)</code></h3>
 
         <p>
-          Registers or replaces the surface contract for this agent. Returns a <code>ContractSummary</code> reflecting the newly-active shape. See <a href="./surface-contracts">Surface contracts</a> for the full contract shape and the summary fields.
+          Registers or replaces the surface contract for this agent. Returns a <code>ContractSummary</code> reflecting the newly active shape. It needs the operator's token. An agent that registers its contract at startup must carry on if that is refused, since a lens whose license has lapsed still serves model calls but refuses contract changes. See <a href="./surface-contracts">Surface contracts</a> for the full contract shape and the summary fields.
         </p>
 
         <pre><code>const summary = await client.contract.register({
@@ -538,65 +601,122 @@ console.log(summary.surfaces[0].dimensionCount);</code></pre>
         <h3 id="availability-mark-req-opts"><code>availability.mark(req, opts?)</code></h3>
 
         <p>
-          Records that a surface is (or is not) available for evaluation over a given interval. Two modes:
+          Records that <em>the lens itself</em> could not be reached for a time, so that a gap in the record reads as an outage and not as a quiet period. Two modes:
         </p>
 
         <ul>
-          <li><strong>Single</strong>: one transition event: "this surface just became unavailable" or "…just came back." Pass <code>mode: "single"</code> with a <code>transition</code>.</li>
-          <li><strong>Paired</strong>: bound an interval you already know the extent of. Pass <code>mode: "paired"</code> with <code>unreachableFrom</code> and <code>unreachableUntil</code>. The response includes a <code>pairing</code> reference so downstream analyses can bracket the interval cleanly.</li>
+          <li><strong>Single</strong>: one change, as it happens. Pass <code>mode: "single"</code> with <code>at</code>, <code>source</code>, and a <code>transition</code> of <code>reachable-&gt;unreachable</code> or <code>unreachable-&gt;reachable</code>.</li>
+          <li><strong>Paired</strong>: an outage whose start and end you already know. Pass <code>mode: "paired"</code> with <code>unreachableFrom</code>, <code>unreachableUntil</code> and <code>source</code>.</li>
         </ul>
 
         <pre><code>await client.availability.mark({
-  mode: "single",
-  surfaceId: "classify-intent",
-  transition: "unavailable",
-  reason: "vendor-outage"
+  mode: "paired",
+  unreachableFrom: "2026-12-18T03:10:00Z",
+  unreachableUntil: "2026-12-18T03:25:00Z",
+  source: "operator",
+  reason: "lens restarted for an update"
 });</code></pre>
+
+        <p>
+          <code>source</code> is <code>operator</code> or <code>uptime-check</code>. If several independent probes watch the lens, give each a <code>probeKey</code> so that their marks pair up separately.
+        </p>
 
         <p>Response:</p>
 
-        <pre><code>{ "eventIds": ["evt_..."], "pairing": null }</code></pre>
+        <pre><code>{
+  "eventIds": ["evt_...", "evt_..."],
+  "pairing": { "severity": "ok", "openWindowCount": 0, "closedWindows": [ ... ], "unpairedClosers": [ ... ], "note": "..." }
+}</code></pre>
+
+        <p>
+          A <code>severity</code> of <code>advisory</code> or <code>warning</code> means a mark did not pair up, such as a return with no matching outage. The client logs it. Pass <code>{ onPairingWarning }</code> to handle it yourself, or <code>{ strict: true }</code> to make it throw.
+        </p>
+
+        <h2 id="marking-a-hop-between-agents">Marking a hop between agents</h2>
+
+        <p>
+          When one agent hands work to another outside the lens, stamp both sides. The lens then joins the two records.
+        </p>
+
+        <pre><code>// The agent that hands off
+const out = client.stampSeamPath({ exchangeSeamId: "refunds/v1", role: "caller-out" });
+await sendToOtherAgent({ job, exchangeId: out.exchangeId });
+await handle.reportOutcome({ dimensions: [ /* ... */ ], exchange: [out] });
+
+// The agent that receives
+const inbound = client.stampSeamPath({
+  exchangeSeamId: "refunds/v1",
+  role: "receiver-in",
+  exchangeId: job.exchangeId
+});
+await handle.reportOutcome({ dimensions: [ /* ... */ ], exchange: [inbound] });</code></pre>
+
+        <p>
+          A side that makes no model call has no outcome to report. It sends the stamp on its own with <code>client.recordSeamPath({ stamp, surfaceId })</code>.
+        </p>
+
+        <h2 id="polling-helpers">Polling helpers</h2>
+
+        <p>
+          These watch a read and call you only when something changed. <code>watchEmission</code> and <code>watchReconciliation</code> are ready-made; <code>createPoller</code>, <code>watchByKey</code>, <code>diffByKey</code> and <code>hasChanges</code> are the pieces to build your own. They read the lens, so they need the operator's token.
+        </p>
+
+        <pre><code>import { HttpTransport, watchEmission } from "@holonograph/client";
+
+const watcher = watchEmission({
+  reader: new HttpTransport({ endpoint, token: operatorToken, runMode: "production" }),
+  intervalMs: 60_000,
+  onChange: (diff) =&gt; console.log("column emission changed", diff.changed),
+  onError: (err) =&gt; console.error(err)
+});
+
+// later
+watcher.stop();</code></pre>
 
         <h2 id="headers-run-mode-resolution">Headers &amp; run mode resolution</h2>
 
         <p>
-          The client sends two headers on every request:
+          The client sends these headers:
         </p>
 
         <ul>
           <li><code>Authorization: Bearer &lt;token&gt;</code>: when the client was constructed with a <code>token</code>.</li>
           <li><code>x-holonograph-run-mode: &lt;mode&gt;</code>: from the client's <code>runMode</code>, unless resolved per-call. A missing mode is rejected by the daemon by design (fail-closed).</li>
+          <li><code>x-holonograph-correlation-id: &lt;id&gt;</code>: on a model call, when you pass a <code>correlationId</code>.</li>
         </ul>
 
         <p>
           For scenarios where the run mode is determined at request time (Express middleware, async work, custom resolution), see <a href="./run-modes">Run modes</a>.
         </p>
 
-        <h2 id="escape-hatch-calldirectly">Bypassing mediation: <code>callDirectly</code></h2>
+        <h2 id="escape-hatch-calldirectly">The full request shape: <code>callDirectly</code></h2>
 
         <p>
-          For scenarios that need the full request shape (a bespoke bridge, a replay tool, or an integration test that wants to prod an edge of the wire), the client exposes a lower-level <code>callDirectly</code> method that skips the <code>messages.create</code> ergonomics and forwards the request as-authored.
+          For scenarios that need the full request shape (a bespoke bridge, a replay tool, or an integration test that wants to prod an edge of the wire), the client exposes a lower-level <code>callDirectly</code> method that skips the <code>messages.create</code> ergonomics and forwards the request as-authored. It makes model calls through the lens and returns the same handle. It cannot call the lens's other routes.
         </p>
 
-        <pre><code>const result = await client.callDirectly(rawRequest);</code></pre>
+        <pre><code>const handle = await client.callDirectly(rawRequest);</code></pre>
 
         <p>Prefer <code>messages.create</code> for anything user-facing. <code>callDirectly</code> is for the cases above, not the everyday path.</p>
 
         <h2 id="reads-the-client-does-not-wrap">Reads the client does not wrap</h2>
 
         <p>
-          The reads an integration reaches for that have no client method. Call them over HTTP; each is also served under the <code>/holonograph</code> alias.
+          The reads an integration reaches for that have no client method. Call them over HTTP at the paths below. An agent's own token opens only health, version, release, license and <code>POST /lens/availability/mark</code>; the rest need the operator's.
         </p>
 
         <div class="guide-table-wrap">
           <table class="guide-table">
             <thead><tr><th>Method &amp; path</th><th>Purpose</th></tr></thead>
             <tbody>
-              <tr><td><code>GET /lens/version</code></td><td>The ledger-issued <code>lensVersion</code> in force. Stamp this into an event you build by hand; a placeholder is refused at ingest.</td></tr>
-              <tr><td><code>GET /aperture/health</code></td><td><code>{ status, lessons }</code>, where <code>lessons</code> is the boot-resolved capability state: available, unavailable or degraded, with a reason. A degrade is retrievable here as a first-class state rather than having gone to a log line at boot. Exempt from the run-mode header gate, still bearer-authed.</td></tr>
+              <tr><td><code>GET /lens/version</code></td><td>The version label the deployment was started with, or a placeholder if it has none. For the <code>lensVersion</code> of your records, use the <code>versionId</code> from <code>GET /holonograph/contract</code>.</td></tr>
+              <tr><td><code>GET /lens/release</code></td><td>Which release of the lens is running.</td></tr>
+              <tr><td><code>GET /lens/license</code></td><td>The state of the license, and when it ends. See <a href="./running-the-lens">Running the lens</a>.</td></tr>
+              <tr><td><code>GET /holonograph/health</code></td><td><code>status</code> is <code>ok</code>, or <code>degraded</code> when the datastore does not answer. <code>eventStore</code> and <code>storeBackend</code> say which and why. <code>lessons</code> is the boot-resolved capability state: available, unavailable or degraded, with a reason. A degrade is retrievable here as a first-class state rather than having gone to a log line at boot. Exempt from the run-mode header gate, still bearer-authed.</td></tr>
               <tr><td><code>POST /lens/availability/mark</code></td><td>The HTTP form of <code>availability.mark</code>, for operator-side uptime automation that posts markers without the SDK.</td></tr>
               <tr><td><code>GET /lens/availability</code></td><td>The read twin of <code>availability.mark</code>: the bracketed unreachable windows and the pairing summary over the whole marker history, so the summary covers the store rather than one write.</td></tr>
               <tr><td><code>GET /lens/judge-claim-coverage</code></td><td>Declared against observed, per dimension declaring a <code>judgeClaimContract</code>: <code>emitted</code>, <code>malformed</code>, or <code>absent</code>. The third is the gap that matters, a judge that declared a claim contract and is not emitting one. Empty when no dimension declares one.</td></tr>
+              <tr><td><code>GET /lens/events</code></td><td>Your history, by surface and window. See <a href="./snapshot#read-history">Read history</a>.</td></tr>
               <tr><td><code>GET /lens/events/:eventId</code><br /><code>GET /lens/events/:eventId/judge-verdicts</code></td><td>One event, and the verdicts linked to it. The id is what <code>reportOutcome</code> returned.</td></tr>
             </tbody>
           </table>
@@ -641,7 +761,7 @@ try {
 }</code></pre>
 
         <p>
-          The underlying wire shape every error carries:
+          The wire shape of an error from a route:
         </p>
 
         <pre><code>{
@@ -649,6 +769,10 @@ try {
   "code": "error_code",
   "details": { }
 }</code></pre>
+
+        <p>
+          Two checks run first and answer without a <code>code</code>. A missing or wrong token gets <code>401</code> with <code>{ "error": "unauthenticated" }</code>. A missing or unknown run mode gets <code>400</code> with <code>error</code> and <code>reason</code>. For these the client sets <code>err.code</code> to <code>server_error</code>, so read <code>err.status</code>.
+        </p>
 
         <p>
           <code>4xx</code> covers validation, auth, and not-found. <code>5xx</code> is internal. <code>501</code> means the feature isn't wired on the given deployment.
@@ -676,7 +800,7 @@ try {
 
         <h3 id="error-codes">Error codes</h3>
 
-        <p>Every <code>code</code> the lens emits, with its default status. A handler may override the status per call, so read the code rather than the number.</p>
+        <p>Every <code>code</code> the lens defines, with its default status. A handler may override the status per call, so read the code rather than the number.</p>
 
         <div class="guide-table-wrap">
           <table class="guide-table">
@@ -685,34 +809,23 @@ try {
               <tr><td colspan="3"><strong>Request validation</strong></td></tr>
               <tr><td><code>invalid_request</code></td><td>400</td><td>Body or query failed schema validation. <code>details</code> carries the flattened field errors.</td></tr>
               <tr><td><code>not_implemented</code></td><td>501</td><td>The endpoint exists but is not wired on this deployment.</td></tr>
-              <tr><td><code>streaming_not_yet_implemented</code></td><td>501</td><td>The endpoint exists but its feature flag is off.</td></tr>
 
-              <tr><td colspan="3"><strong>Auth</strong></td></tr>
-              <tr><td><code>unauthenticated</code></td><td>401</td><td>Missing or invalid bearer token.</td></tr>
-              <tr><td><code>forbidden</code></td><td>403</td><td>Token valid, scope insufficient for the action.</td></tr>
+              <tr><td colspan="3"><strong>Auth and license</strong></td></tr>
+              <tr><td><code>forbidden</code></td><td>403</td><td>Token valid, scope insufficient for the action. An agent's own token gets this on everything but calls, reporting and reading the contract.</td></tr>
+              <tr><td><code>license_gated</code></td><td>402</td><td>The license and its grace period have ended. Model calls and reporting still work. See <a href="./running-the-lens">Running the lens</a>.</td></tr>
 
               <tr><td colspan="3"><strong>Not found</strong></td></tr>
               <tr><td><code>not_found</code></td><td>404</td><td>The named correlationId, surfaceId, draftId, lessonId or eventId does not exist.</td></tr>
 
-              <tr><td colspan="3"><strong>runMode discipline</strong></td></tr>
-              <tr><td><code>runmode_mismatch</code></td><td>403</td><td>The active run mode does not authorize this action against the targeted resource class. See <a href="./run-modes">Run modes</a>.</td></tr>
-              <tr><td><code>missing_runmode</code></td><td>400</td><td>No run mode, or an invalid one, at the entry boundary.</td></tr>
-
-              <tr><td colspan="3"><strong>Lens-side guards</strong></td></tr>
-              <tr><td><code>validation_required</code></td><td>409</td><td>The surface is in validation-required state; declaration is blocked.</td></tr>
-              <tr><td><code>baseline_gate</code></td><td>409</td><td>A baseline declaration failed a gate: a missing annotation, unlabeled fixtures.</td></tr>
-              <tr><td><code>lens_incompatible</code></td><td>409</td><td>A lens-snapshot composition reference is incompatible with the current substrate.</td></tr>
-
               <tr><td colspan="3"><strong>Gateway and mediation</strong></td></tr>
               <tr><td><code>no_routing_for_surface</code></td><td>404</td><td>The surface has no routing and there is no light source to serve it: the call carries no <code>lightSourceIdOverride</code> and the deployment sets no default (<code>APERTURE_LIGHT_SOURCE_ID</code>). With either one present, an unrouted surface is served on it without gates and the result carries <code>unroutedSurface: true</code>; see <a href="./surface-contracts">Surface contracts</a>.</td></tr>
-              <tr><td><code>gate_blocked</code></td><td>200</td><td>A gate executed and blocked delivery; the canned message is returned. A 200 because the call completed: the block is the outcome, not a failure. See <a href="./judge-modes">Judge modes</a>.</td></tr>
-              <tr><td><code>light_source_error</code></td><td>502</td><td>The vendor returned an error.</td></tr>
+              <tr><td><code>light_source_error</code></td><td>502</td><td>The call to the vendor failed before any answer came back. An error the vendor itself returned is a <code>200</code> with <code>result.ok: false</code>.</td></tr>
 
               <tr><td colspan="3"><strong>Curation and lessons</strong></td></tr>
               <tr><td><code>invalid_gate_transition</code></td><td>409</td><td>The draft is not in a state that permits this transition.</td></tr>
-              <tr><td><code>duplicate_enqueue</code></td><td>409</td><td>The draft is already enqueued, or already in the requested state.</td></tr>
               <tr><td><code>missing_decision_comment</code></td><td>400</td><td>An approver decision arrived without its required annotation.</td></tr>
               <tr><td><code>missing_existing_lesson</code></td><td>404</td><td>The publisher could not find the lesson the draft claimed to update.</td></tr>
+              <tr><td><code>stale_update_target</code></td><td>409</td><td>The artifact this draft updates has changed since the update was approved. Review the draft against the current version.</td></tr>
               <tr><td><code>duplicate_publish</code></td><td>409</td><td>Publish was called with a stable artifact id that already exists in the destination store. <code>details</code> carries the existing <code>artifactId</code>, so an idempotent re-publish is distinguishable from a fault.</td></tr>
               <tr><td><code>invalid_seed_event</code></td><td>400</td><td>The pinned seed event's surface does not match the fixture's parent surface.</td></tr>
               <tr><td><code>seed_event_not_seedable</code></td><td>409</td><td>The pinned seed event exists but carries no usable <code>rawRequest</code>, having been size-stripped or written by an older client.</td></tr>
@@ -722,7 +835,7 @@ try {
               <tr><td><code>multiplex_raw_request_missing</code></td><td>409</td><td>The resolved source run carries no <code>light.rawRequest</code>, so there is nothing to re-issue across vendors. The dashboard's run button is gated on a stored payload for the same reason.</td></tr>
 
               <tr><td colspan="3"><strong>Resource limits</strong></td></tr>
-              <tr><td><code>rate_limited</code></td><td>429</td><td>Request rate exceeded for the caller's key. Carries <code>Retry-After</code>.</td></tr>
+              <tr><td><code>rate_limited</code></td><td>429</td><td>Too many requests a minute from one address; 600 by default. Carries <code>Retry-After</code>. Raise it with <code>APERTURE_RATE_LIMIT_MAX</code>.</td></tr>
               <tr><td><code>payload_too_large</code></td><td>413</td><td>Body exceeds the JSON cap, 1&nbsp;MB per request by default.</td></tr>
               <tr><td><code>request_timeout</code></td><td>408</td><td>The body did not finish arriving within the read timeout.</td></tr>
               <tr><td><code>store_insufficient_storage</code></td><td>507</td><td>The event store is out of space. Writes are temp-and-rename, so nothing partial landed and retrying the same <code>eventId</code> is safe.</td></tr>
@@ -741,19 +854,25 @@ try {
 
               <tr><td colspan="3"><strong>Catch-all</strong></td></tr>
               <tr><td><code>internal</code></td><td>500</td><td>An uncaught exception. Report it.</td></tr>
+
+              <tr><td colspan="3"><strong>Defined, but not returned in 0.52.3</strong></td></tr>
+              <tr><td><code>unauthenticated</code>, <code>missing_runmode</code></td><td>401, 400</td><td>These two refusals arrive with their status and no <code>code</code>. See above.</td></tr>
+              <tr><td><code>gate_blocked</code></td><td>200</td><td>A block is a normal <code>200</code> with <code>substituted: true</code> and the block in <code>gateOutcome.action</code>. See <a href="./judge-modes">Judge modes</a>.</td></tr>
+              <tr><td><code>streaming_not_yet_implemented</code></td><td>501</td><td>A streaming request completes normally and sets <code>streamingDowngraded</code>.</td></tr>
+              <tr><td><code>runmode_mismatch</code>, <code>validation_required</code>, <code>baseline_gate</code>, <code>lens_incompatible</code>, <code>duplicate_enqueue</code></td><td>403, 409</td><td>Reserved. No route returns them today.</td></tr>
             </tbody>
           </table>
         </div>
 
         <div class="guide-callout">
           <span class="callout-label">The status does not identify the condition</span>
-          Fourteen of the thirty-six share <code>409</code> and two share <code>501</code>, so the status alone does not identify the condition. <code>gate_blocked</code> is the sharpest case: it carries a <code>200</code>, because a blocked delivery is a completed call with a canned response, not a transport failure.
+          Many codes share <code>409</code>, so the status alone does not identify the condition. A blocked response and a vendor error are the other trap. Both arrive as <code>200</code>, because the call to the lens completed. Check <code>substituted</code> and <code>result.ok</code>.
         </div>
 
         <h2 id="advanced-httptransport">Advanced: <code>HttpTransport</code></h2>
 
         <p>
-          The client is built on an <code>HttpTransport</code> primitive that's exported for advanced use: swapping in a custom fetch, adding request interceptors, or running the transport under a different runtime harness. Most integrations never touch it. If yours does, the transport surface is fully typed; the tests in the package are the working reference.
+          The client is built on an <code>HttpTransport</code> primitive that's exported for advanced use: swapping in a custom fetch, adding request interceptors, or running the transport under a different runtime harness. Most integrations never touch it. If yours does, the transport surface is fully typed, and the types are the reference.
         </p>
 
         <nav class="guide-nav" aria-label="Chapter navigation">
@@ -774,7 +893,7 @@ try {
   <footer class="guide-footer">
     <span>© 2026 Precision Innovations LLC</span>
     <span>Chapter 05 · SDK reference</span>
-    <span>Patent pending · v0.26.0 · client 0.3.0</span>
+    <span>Patent pending · v0.52.3 · client 0.29.1</span>
   </footer>
 <script src="./_assets/guide-search.js"></script>
 <script src="../guidenav.js"></script>

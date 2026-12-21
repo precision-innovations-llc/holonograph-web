@@ -97,6 +97,7 @@
         <li><span class="s-num">25</span><a href="./outcome-delivery" class="s-ttl">Outcome delivery</a></li>
         <li><span class="s-num">26</span><a href="./compaction" class="s-ttl">Compaction &amp; husking</a></li>
         <li><span class="s-num">27</span><a href="./dashboard" class="s-ttl">The dashboard</a></li>
+        <li><span class="s-num">28</span><a href="./running-the-lens" class="s-ttl">Running the lens</a></li>
       </ol>
     </aside>
 
@@ -108,7 +109,7 @@
         <p class="guide-meta"></p>
 
         <p class="guide-lede">
-          Every evaluation Holonograph observes is written as one record (an <code>EvaluationEvent</code>) that binds four layers of one call into a single row you can query as history. This chapter is about that record: what it holds, how to ingest one, and how to page back through them.
+          Every evaluation you report to Holonograph is written as one record (an <code>EvaluationEvent</code>) that binds four layers of one call into a single row you can query as history. This chapter is about that record: what it holds, how to ingest one, and how to page back through them.
         </p>
 
         <p>
@@ -127,7 +128,7 @@
 
         <ul>
           <li><strong>Substrate</strong>: the state of your deployment at call time. Populated from the columns declared on the contract (<a href="./substrate-columns">Substrate columns</a>). This is where <code>prompt_hash</code>, <code>tool_schema_version</code>, and any operator-declared columns land.</li>
-          <li><strong>Light source</strong>: which model produced the output. Captured as <code>vendor/model/version</code>, so a silent vendor re-route behind a stable alias is visible in the record.</li>
+          <li><strong>Light source</strong>: which model produced the output. Captured as <code>vendor/family/version</code>, with the model the vendor says it actually served beside it, so a silent re-route behind a stable alias is visible in the record.</li>
           <li><strong>Lens</strong>: which evaluation configuration was in effect. Captured as <code>lens_version</code>. Downstream analyses use this to tell a change in your evaluation apparatus from a change in the thing being evaluated.</li>
           <li><strong>Outcome</strong>: what the evaluation reported. Dimension scores, cohort tags, side effects, and (if relevant) a fixture identifier.</li>
         </ul>
@@ -138,7 +139,7 @@
 
         <div class="guide-callout">
           <span class="callout-label">Provenance vs run mode</span>
-          <code>run_mode</code> is <em>who is calling</em> (production, test, eval, replay, local_dev). <code>provenance</code> is <em>what kind of run this is from Holonograph's point of view</em> (<code>production-state</code> versus <code>exploratory-state</code>). Read queries default to <code>production-state</code>; pass <code>provenance=all</code> when you want the full stream.
+          <code>run_mode</code> is <em>who is calling</em> (production, test, eval, replay, local_dev). <code>provenance</code> is <em>where the record came from</em>, and you set it on the record. The two are independent: the lens never derives one from the other. Reads default to <code>production-state</code>, a filter that covers two of the <a href="#provenance-values">provenance values</a>; pass <code>provenance=all</code> when you want the full stream.
         </div>
 
         <h2 id="why-it-matters">Why it matters</h2>
@@ -205,14 +206,18 @@ Content-Type: application/json
 
         <ul>
           <li><code>eventId</code> is yours to mint and the write is idempotent on it. Re-posting the same id is a no-op, which is what makes a backfill safely restartable.</li>
-          <li><code>lensVersion</code> appears twice, at the top level and inside the substrate, and a placeholder is rejected. Take a ledger-issued value from <code>GET /lens/version</code> or register a snapshot first; <code>'unknown'</code> and the boot sentinel would both seed a phantom lens-variance bucket.</li>
+          <li><code>lensVersion</code> appears twice, at the top level and inside the substrate, and the lens does not check that the version exists, so a made-up one is stored as it is. Use the <code>versionId</code> from <code>GET /holonograph/contract</code>. Do not use <code>GET /lens/version</code> for this: unless the deployment sets a version of its own, it returns <code>aperture-binary-v1</code>. That name and <code>unknown</code> are the only two the lens refuses.</li>
           <li>Operator columns live under <code>substrate.columns</code>. The substrate's own fields (<code>lightSourceIdentifier</code>, <code>runMode</code>, <code>provenance</code>) are apparatus-owned and sit alongside, not inside.</li>
           <li><code>surface.fixtureId</code> is required on the raw event even though the SDK's <code>reportOutcome</code> treats it as optional. The SDK supplies one; a hand-built event has to name it.</li>
         </ul>
 
-        <p>Response:</p>
+        <p>Response, <code>201</code>:</p>
 
         <pre><code>{ "eventId": "evt_01H..." }</code></pre>
+
+        <p>
+          One exception: a seam observation over the sampling cap is accepted and not kept. It answers <code>200</code> with <code>stored: false</code> and a <code>reason</code>.
+        </p>
 
         <h3 id="read-history">Read history</h3>
 
@@ -220,7 +225,7 @@ Content-Type: application/json
           <code>GET /lens/events</code> pages events back to you. It supports the query parameters you'd expect from a time-ordered log with cohorts.
         </p>
 
-        <pre><code>GET /lens/events?surfaceId=classify-intent&amp;since=2026-06-01&amp;limit=200&amp;direction=desc
+        <pre><code>GET /lens/events?surfaceId=classify-intent&amp;since=2026-06-01T00:00:00Z&amp;limit=200&amp;direction=desc
 Authorization: Bearer &lt;token&gt;
 x-holonograph-run-mode: production</code></pre>
 
@@ -243,8 +248,8 @@ x-holonograph-run-mode: production</code></pre>
         </p>
 
         <ul>
-          <li><strong>Filter on cohort tags at read time</strong>, not at write time. Cohort tags are the query keys; write them liberally and filter narrowly. Do the opposite and you'll be re-ingesting to recover slices you didn't foresee.</li>
-          <li><strong>Default reads to <code>production-state</code></strong>. When you're diagnosing something unusual, pass <code>provenance=all</code>. But the default filter is what keeps replay traffic and local-dev noise out of dashboards. The response reports <code>hiddenByProvenanceScope</code> (how many events the current scope filtered out), so a <code>count: 0</code> with a non-zero hidden count reads as &ldquo;wrong scope, add <code>?provenance=all</code>&rdquo;, not a failed emit. An agent running an eval probe should check it before concluding nothing landed.</li>
+          <li><strong>Write cohort tags liberally</strong>, and slice on them when you read. Do the opposite and you'll be re-ingesting to recover slices you didn't foresee. <code>GET /lens/events</code> itself has no tag or column filter: narrow by surface and window, then filter the events you get back. The analysis reads group by tag and column for you.</li>
+          <li><strong>Default reads to <code>production-state</code></strong>. When you're diagnosing something unusual, pass <code>provenance=all</code>. But the default filter is what keeps replay traffic and local-dev noise out of dashboards. The response reports <code>hiddenByProvenanceScope</code> (how many events the current scope filtered out; left out with <code>provenance=all</code>, or when the count takes too long), so a <code>count: 0</code> with a non-zero hidden count reads as &ldquo;wrong scope, add <code>?provenance=all</code>&rdquo;, not a failed emit. An agent running an eval probe should check it before concluding nothing landed.</li>
         </ul>
 
         <div class="guide-callout">
@@ -260,8 +265,9 @@ x-holonograph-run-mode: production</code></pre>
           <table class="guide-table">
             <thead><tr><th>Method &amp; path</th><th>Purpose</th></tr></thead>
             <tbody>
-              <tr><td><code>POST /lens/events</code></td><td>Ingest one <code>EvaluationEvent</code>. Response: <code>{ eventId }</code>.</td></tr>
-              <tr><td><code>GET /lens/events</code></td><td>Query events. Response: <code>{ events[], count, hiddenByProvenanceScope, nextCursor? }</code>.</td></tr>
+              <tr><td><code>POST /lens/events</code></td><td>Ingest one <code>EvaluationEvent</code>. Response: <code>201 { eventId }</code>.</td></tr>
+              <tr><td><code>GET /lens/events</code></td><td>Query events. Response: <code>{ events[], count, hiddenByProvenanceScope?, nextCursor? }</code>.</td></tr>
+              <tr><td><code>GET /lens/events/provenance-counts</code></td><td>How many events each provenance value holds. Takes <code>surfaceId</code>, <code>since</code> and <code>until</code>.</td></tr>
             </tbody>
           </table>
         </div>
@@ -274,15 +280,40 @@ x-holonograph-run-mode: production</code></pre>
             <tbody>
               <tr><td><code>surfaceId</code></td><td>string (opt)</td><td>Restrict to one surface.</td></tr>
               <tr><td><code>fixtureId</code></td><td>string (opt)</td><td>Restrict to events produced by one fixture (see <a href="./conformance">Conformance &amp; fixtures</a>).</td></tr>
-              <tr><td><code>provenance</code></td><td>enum (opt)</td><td><code>production-state</code> (default), <code>exploratory-state</code>, or <code>all</code>.</td></tr>
-              <tr><td><code>since</code></td><td>ISO 8601 (opt)</td><td>Inclusive lower bound on <code>timestamp</code>.</td></tr>
-              <tr><td><code>until</code></td><td>ISO 8601 (opt)</td><td>Exclusive upper bound on <code>timestamp</code>.</td></tr>
-              <tr><td><code>limit</code></td><td>number (opt)</td><td>1–10000; default reasonable.</td></tr>
+              <tr><td><code>correlationId</code></td><td>string (opt)</td><td>Restrict to one evaluation or conversation.</td></tr>
+              <tr><td><code>correlationIdPrefix</code></td><td>string (opt)</td><td>Restrict to correlation ids that start with this.</td></tr>
+              <tr><td><code>facet</code></td><td>string (opt)</td><td>Restrict to events judged under one rubric facet.</td></tr>
+              <tr><td><code>kinds</code></td><td>string (opt)</td><td>Event kinds, separated by commas. An unknown kind is a <code>400</code>.</td></tr>
+              <tr><td><code>provenance</code></td><td>enum (opt)</td><td><code>production-state</code> (default), <code>exploratory-state</code>, <code>all</code>, or any single provenance value from the table below.</td></tr>
+              <tr><td><code>since</code></td><td>ISO 8601 (opt)</td><td>Inclusive lower bound on <code>occurredAt</code>. A full instant with a zone; a bare date is refused.</td></tr>
+              <tr><td><code>until</code></td><td>ISO 8601 (opt)</td><td>Inclusive upper bound on <code>occurredAt</code>, in the same form.</td></tr>
+              <tr><td><code>limit</code></td><td>number (opt)</td><td>1 to 10000; default 1000. A read with <code>direction=asc</code> and neither <code>limit</code> nor <code>cursor</code> returns everything.</td></tr>
               <tr><td><code>direction</code></td><td>enum (opt)</td><td><code>asc</code> or <code>desc</code>; default <code>desc</code>. <code>order</code> is accepted as an alias.</td></tr>
               <tr><td><code>cursor</code></td><td>string (opt)</td><td>Continue from a prior page's <code>nextCursor</code>.</td></tr>
+              <tr><td><code>resolveVerdicts</code></td><td><code>1</code> (opt)</td><td>Put verdicts that arrived later onto the events they judge. When a read covers too many runs, the response says how many were skipped.</td></tr>
             </tbody>
           </table>
         </div>
+
+        <h3 id="provenance-values">Provenance values</h3>
+
+        <div class="guide-table-wrap">
+          <table class="guide-table">
+            <thead><tr><th>Value</th><th>Read under</th></tr></thead>
+            <tbody>
+              <tr><td><code>scheduled_production_eval</code></td><td><code>production-state</code></td></tr>
+              <tr><td><code>pre_deploy_gate</code></td><td><code>production-state</code></td></tr>
+              <tr><td><code>local_dev</code></td><td><code>exploratory-state</code></td></tr>
+              <tr><td><code>manual_production_run</code></td><td><code>exploratory-state</code></td></tr>
+              <tr><td><code>replay</code></td><td><code>exploratory-state</code></td></tr>
+              <tr><td><code>seam</code>, <code>seam-path</code>, <code>dispatch-failure</code></td><td>Only <code>all</code>, or by name</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <p>
+          <code>production-state</code> and <code>exploratory-state</code> are read filters. Sent as the <code>provenance</code> of a record, they are refused.
+        </p>
 
         <h3 id="headers">Headers</h3>
 

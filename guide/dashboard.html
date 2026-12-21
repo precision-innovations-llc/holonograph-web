@@ -97,6 +97,7 @@
         <li><span class="s-num">25</span><a href="./outcome-delivery" class="s-ttl">Outcome delivery</a></li>
         <li><span class="s-num">26</span><a href="./compaction" class="s-ttl">Compaction &amp; husking</a></li>
         <li class="current"><span class="s-num">27</span><a href="./dashboard" class="s-ttl">The dashboard</a></li>
+        <li><span class="s-num">28</span><a href="./running-the-lens" class="s-ttl">Running the lens</a></li>
       </ol>
     </aside>
 
@@ -116,16 +117,16 @@
         <h2 id="what-it-is">What it is</h2>
 
         <p>
-          The server mounts it when asked, at <code>/dashboard</code> or a configured base path. With it mounted, a request to <code>/</code> redirects there, so an operator who browses the server&rsquo;s URL with no path lands on the interface instead of an error about the run mode.
+          The server mounts it at <code>/dashboard</code>. Set <code>APERTURE_DISABLE_DASHBOARD=true</code> to turn it off. With it mounted, a request to <code>/</code> redirects there, so an operator who browses the server&rsquo;s URL with no path lands on the interface instead of an error about the run mode.
         </p>
 
         <p>
-          The bundle is served ahead of the authenticated router, so its HTML, JS and CSS load without a bearer token. Every <code>/lens/*</code> fetch the page then makes goes through the same auth as any other client. Optional HTTP Basic credentials gate the bundle path itself, which a production deploy should set; local development usually leaves it unset.
+          The bundle is served ahead of the authenticated router, so its HTML, JS and CSS load without a bearer token. Every <code>/lens/*</code> fetch the page then makes goes through the same auth as any other client. Set <code>APERTURE_DASHBOARD_PASSWORD</code> to put HTTP Basic auth on the page itself, which a production deploy should do. The user name is <code>operator</code> unless you set <code>APERTURE_DASHBOARD_USER</code>.
         </p>
 
         <div class="guide-callout">
           <span class="callout-label">What each credential gates</span>
-          Basic auth on the dashboard path gates the UI bundle and nothing else. The bearer token in the settings dialog is what reads the lens. Setting the first does not protect the API, and setting the second does not hide the page.
+          Basic auth on the dashboard path gates the UI bundle and nothing else. The bearer token in the settings dialog is what reads the lens. Setting the first does not protect the API, and setting the second does not hide the page. Use an operator token here: the agent&rsquo;s token cannot read the records. See <a href="./running-the-lens">Running the lens</a>.
         </div>
 
         <p>
@@ -133,7 +134,11 @@
         </p>
 
         <p>
-          The header carries a version chip. It shows the active contract version when one is registered, and falls back to the binary&rsquo;s own stamp, labelled as such, when none is.
+          The header carries a version chip. It shows the active contract version and the agent&rsquo;s name. If the registered contract has no version, it shows the configured lens version labelled <code>binary</code>. With no contract registered at all it shows an error, <code>err 404</code>.
+        </p>
+
+        <p>
+          A second chip appears only when the license needs attention: in the last 30 days, in the grace period, after it has ended, or when the license file has a problem. Once the license and its grace period have ended, a page saying so replaces the four tabs until a new file is installed. Recording and the agent&rsquo;s calls continue meanwhile.
         </p>
 
         <h2 id="why-it-matters">Why it matters</h2>
@@ -143,7 +148,7 @@
         </p>
 
         <p>
-          Nothing on it writes the lens. The exceptions are the gated ceremonies, and each goes through the one shared approver gate described in <a href="./authority-governance">Authority governance</a>: a triage annotation, a conformance approval, a retention or authority policy, a multiplex run. The apparatus proposes and the operator disposes, on the interface exactly as on the API.
+          Nothing on it writes the lens. The exceptions are the operator&rsquo;s own actions, each stamped with a name as described in <a href="./authority-governance">Authority governance</a>: a triage annotation, a tear acknowledgement, approving or rejecting a draft, a conformance fixture, a retention or authority policy, compacting, unsealing or rehydrating records, erasing records, a multiplex run, and moving a variance reading through its review. The apparatus proposes and the operator disposes, on the interface exactly as on the API.
         </p>
 
         <h2 id="how-to-use-it">How to use it</h2>
@@ -154,33 +159,89 @@
           <table class="guide-table">
             <thead><tr><th>Tab</th><th>The question</th><th>Reads</th></tr></thead>
             <tbody>
-              <tr><td><strong>Act</strong></td><td>What needs attention now.</td><td><code>GET /lens/attention</code>, <code>GET /lens/attention/evidence</code>, <code>POST /lens/attention/triage</code></td></tr>
-              <tr><td><strong>Trust</strong></td><td>Can I believe the numbers, and where am I blind.</td><td><code>GET /lens/reach</code>, <code>GET /lens/facet-coverage</code>, <code>GET /lens/judge-claim-coverage</code>, <code>POST /lens/co-groundedness/screen</code></td></tr>
-              <tr><td><strong>Curate</strong></td><td>What change should I propose and approve.</td><td><code>GET /aperture/contract</code>, <code>GET /lens/facet-coverage</code>, plus the desk cards below</td></tr>
-              <tr><td><strong>Explore</strong></td><td>What do the raw events say.</td><td><code>GET /lens/events</code>, <code>GET /lens/events/{id}</code>, <code>GET /aperture/contract</code>, <code>GET /lens/availability</code></td></tr>
+              <tr><td><strong>Act</strong></td><td>What needs attention now.</td><td><code>GET /lens/attention</code>, <code>GET /lens/attention/evidence</code>, <code>POST /lens/attention/triage</code> and <code>/batch</code>, <code>POST /lens/authority/tear/acknowledge</code></td></tr>
+              <tr><td><strong>Trust</strong></td><td>Can I believe the numbers, and where am I blind.</td><td><code>GET /lens/verdict-reliability</code>, <code>GET /lens/reach</code>, <code>GET /lens/facet-coverage</code>, <code>GET /holonograph/contract</code>, <code>GET /lens/judge-claim-coverage</code>, <code>POST /lens/co-groundedness/screen</code></td></tr>
+              <tr><td><strong>Curate</strong></td><td>What change should I propose and approve.</td><td><code>GET /holonograph/contract</code>, <code>GET /lens/facet-coverage</code>, plus the desks below</td></tr>
+              <tr><td><strong>Explore</strong></td><td>What do the raw events say.</td><td><code>GET /lens/events</code>, <code>GET /lens/events/{id}</code> and its <code>/judge-verdicts</code>, <code>GET /lens/events/provenance-counts</code>, <code>GET /lens/verdict-reliability</code>, <code>GET /holonograph/contract</code>, <code>GET /lens/availability</code></td></tr>
             </tbody>
           </table>
         </div>
 
         <p>
-          Act is the landing. It is one severity-ranked queue over every finding source, with the jargon moved into the drawer: a row reads &ldquo;Judge check,&rdquo; opens into the driver and the sample calls, and takes a disposition with a required rationale. A confirmed defect mints a proposal into Curate. Trust is the standing-health counterpart: the readouts you check before believing a clean verdict. Explore is the bench the other three route down into, scoped by whatever row sent you there.
+          Trust is the standing-health counterpart to Act: the readouts you check before believing a clean verdict. Explore is the bench the other three route down into, scoped by whatever row sent you there.
+        </p>
+
+        <h3 id="act">Act</h3>
+
+        <p>
+          Act is the landing: a queue on the left and one finding on the right. It opens on alarms that are still open, so widen the severity to see the rest.
+        </p>
+
+        <div class="guide-table-wrap">
+          <table class="guide-table">
+            <thead><tr><th>Control</th><th>Choices</th></tr></thead>
+            <tbody>
+              <tr><td>State</td><td>Open (default), Untriaged, Confirmed, Closed, All, each with its count</td></tr>
+              <tr><td>Severity</td><td>Alarm (default), Alert, All</td></tr>
+              <tr><td>Type</td><td>One kind of finding</td></tr>
+              <tr><td>Power</td><td>All power, Powered, Underpowered</td></tr>
+              <tr><td>Search</td><td>Surface, dimension or column</td></tr>
+              <tr><td>Sort</td><td>Severity, Newest</td></tr>
+              <tr><td>Statistics</td><td>The default read window, 90 days or 1 year. It changes rates and severity, never which findings exist.</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <p>
+          Findings that depend on another sit under it, so start at the top of a stack. Similar findings on one surface share a row, and you can triage the whole row at once or untick the ones to leave. Each row says whether it is Firing, Cleared or has No data.
+        </p>
+
+        <p>
+          Choose Confirm defect, False alarm or Acknowledge. A false alarm needs a reason; a note is optional. A cleared finding offers only Acknowledge. Change decision replaces an earlier one, and the old record is kept. What each decision means is in <a href="./attention-spine#three-dispositions-five-states">The attention spine</a>.
+        </p>
+
+        <h3 id="curate">Curate</h3>
+
+        <p>
+          Curate lists the rubrics still to be written, with how many judgments have run without each one, and opens four desks:
+        </p>
+
+        <div class="guide-table-wrap">
+          <table class="guide-table">
+            <thead><tr><th>Desk</th><th>What you do there</th></tr></thead>
+            <tbody>
+              <tr><td>Lessons pipeline</td><td>Approve or reject drafted skills, lessons, fixtures and rubrics.</td></tr>
+              <tr><td>Conformance</td><td>Approve a derived candidate into a fixture.</td></tr>
+              <tr><td>Retention</td><td>Set the retention policy and schedule, plan and approve a compaction, unseal or rehydrate a day, and erase one person&rsquo;s or conversation&rsquo;s data.</td></tr>
+              <tr><td>Authority policy</td><td>Choose what one tear acknowledgement covers.</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h3 id="explore">Explore</h3>
+
+        <p>
+          Pick surfaces from a list grouped by agent, one or several at a time, with their judges underneath and deprecated ones last. Then narrow by record type (Scored, Internal, System), by Pass or Fail, by date, or by provenance, which shows how many events each has. Paste an event id to open that event.
+        </p>
+
+        <p>
+          An event opens on the right with its four layers and every judgment of it, one card per judge.
         </p>
 
         <h3 id="the-slide-overs">The slide-overs</h3>
 
         <p>
-          Fourteen instruments open over a tab rather than competing with it for a tab of their own.
+          These open over a tab rather than competing with it for a tab of their own.
         </p>
 
         <div class="guide-table-wrap">
           <table class="guide-table">
             <thead><tr><th>Panel</th><th>Reads</th><th>Chapter</th></tr></thead>
             <tbody>
-              <tr><td>Lens Health <code>#lens-health</code></td><td><code>/aperture/contract</code>, <code>/lens/topology/scan</code>, <code>/lens/events</code>, <code>/lens/snapshots</code></td><td><a href="./topology-scanner">Topology scanner</a></td></tr>
-              <tr><td>Lens Health operations</td><td><code>/aperture/health</code>, <code>/lens/availability</code>, <code>/lens/authority/tears</code>, <code>/lens/attribute</code></td><td><a href="./authority-governance">Authority governance</a></td></tr>
+              <tr><td>Lens Health <code>#lens-health</code></td><td><code>/holonograph/contract</code>, <code>/holonograph/health</code>, <code>/lens/release</code>, <code>/lens/license</code>, <code>/lens/topology/scan</code>, <code>/lens/events</code>, <code>/lens/snapshots</code>, <code>/lens/facet-coverage</code>, <code>/lens/reach</code>, <code>/lens/availability</code>, <code>/lens/emission</code>, <code>/lens/authority/tears</code>, <code>/lens/attribute</code></td><td><a href="./topology-scanner">Topology scanner</a></td></tr>
               <tr><td>Multiplexer</td><td><code>/lens/events</code>, <code>POST /lens/multiplex/run</code> (gated)</td><td><a href="./multiplexer">Multiplexer</a></td></tr>
-              <tr><td>Eval workbench</td><td><code>/lens/events</code>, <code>POST /lens/decomposition/evaluate</code>, <code>POST /lens/decomposition/lifecycle</code></td><td><a href="./variance-isolation">Variance isolation</a></td></tr>
-              <tr><td>Lessons pipeline</td><td><code>/aperture/contract</code>, <code>/lens/events</code></td><td><a href="./lessons-pipeline">Lessons pipeline</a></td></tr>
+              <tr><td>Variance decomposition</td><td><code>/lens/events</code>, <code>POST /lens/decomposition/evaluate</code>, <code>POST /lens/decomposition/lifecycle</code></td><td><a href="./variance-isolation">Variance isolation</a></td></tr>
+              <tr><td>Lessons pipeline</td><td><code>/holonograph/contract</code>, <code>/lens/events</code>, <code>/hil/approve</code>, <code>/hil/reject</code></td><td><a href="./lessons-pipeline">Lessons pipeline</a></td></tr>
               <tr><td>Conformance authoring</td><td><code>POST /lens/conformance/derive</code>, <code>/lens/conformance/check</code>, <code>/lens/conformance/fixtures</code></td><td><a href="./conformance">Conformance</a></td></tr>
               <tr><td>Judge transfer curve</td><td><code>/lens/events</code></td><td>below</td></tr>
               <tr><td>Verdict reliability</td><td><code>/lens/verdict-reliability</code></td><td><a href="./sdk-reference#verdict-reliability">SDK reference</a></td></tr>
@@ -193,6 +254,10 @@
             </tbody>
           </table>
         </div>
+
+        <p>
+          Lens Health opens from the button in the header. Summary tiles sit at the top, and each section loads on its own: Running (versions, models, license), Surfaces, Availability, Changes (open tears, and a test for pass-rate shifts you run yourself), Data quality, and Store. It is read-only. Act on a tear in Act, and on retention in Curate.
+        </p>
 
         <p>
           The three monitors are deliberately outside the Act queue. A seam backlog is a coverage list to work through, not a firefighting queue, and the evidence rides inline on each item, so opening one costs a single read.
@@ -230,8 +295,9 @@
           <table class="guide-table">
             <thead><tr><th>Link</th><th>Opens</th></tr></thead>
             <tbody>
-              <tr><td><code>#act?severity=&amp;state=&amp;surface=&amp;source=</code></td><td>The queue, filtered.</td></tr>
+              <tr><td><code>#act?sev=&amp;state=&amp;surface=&amp;type=</code></td><td>The queue, filtered. Also takes <code>power</code>, <code>q</code>, <code>sort</code> and <code>win</code>, and <code>sel=</code> with a finding key opens that finding.</td></tr>
               <tr><td><code>#explore?surface=&amp;facet=&amp;dimension=</code></td><td>The rubric drill for one facet.</td></tr>
+              <tr><td><code>#explore?surface=&amp;verdict=&amp;since=&amp;until=&amp;prov=</code></td><td>The events, filtered. Repeat <code>surface</code> for several; dates are <code>YYYY-MM-DD</code>.</td></tr>
               <tr><td><code>#explore?event=</code></td><td>One event.</td></tr>
               <tr><td><code>#curate?desk=retention&amp;preset=</code></td><td>The retention desk, preset applied.</td></tr>
               <tr><td><code>#lens-health</code> · <code>#seam-soak</code> · <code>#builder-seam</code> · <code>#seam-call-analysis</code></td><td>The named monitor, over the tab beneath it.</td></tr>
@@ -246,7 +312,7 @@
         </p>
 
         <p>
-          The same discipline governs the version chip: with no contract registered it reports <code>binary</code> rather than a contract version it does not have.
+          The same discipline governs the version chip: when the contract has no version it says <code>binary</code> rather than showing a contract version it does not have.
         </p>
 
         <h2 id="reference">Reference</h2>
@@ -259,7 +325,9 @@
             <tbody>
               <tr><td><code>GET /dashboard</code></td><td>The bundle. Served ahead of auth; optional HTTP Basic gates this path only.</td></tr>
               <tr><td><code>GET /</code></td><td>A <code>302</code> to the dashboard when it is mounted. Unprotected, so the browser follows it into the credential prompt.</td></tr>
-              <tr><td><code>GET /lens/version</code></td><td>The header chip&rsquo;s read: the active contract version, or the binary stamp.</td></tr>
+              <tr><td><code>GET /holonograph/contract</code></td><td>The version chip&rsquo;s read.</td></tr>
+              <tr><td><code>GET /lens/license</code></td><td>The license chip&rsquo;s read.</td></tr>
+              <tr><td><code>GET /lens/release</code></td><td>The release number of the running binary. Lens Health shows it. <code>/lens/version</code> is the configured lens version, a different thing.</td></tr>
             </tbody>
           </table>
         </div>
@@ -267,7 +335,7 @@
         <h3 id="where-this-sits">Where this sits</h3>
 
         <p>
-          Every panel above is a rendering, and the chapter column is where the measurement itself is explained. Two ceremonies on the interface are the only writes an operator makes often: the triage disposition in Act, covered in <a href="./attention-spine">The attention spine</a>, and the policy desks, covered in <a href="./authority-governance">Authority governance</a> and <a href="./compaction">Compaction &amp; husking</a>.
+          Every panel above is a rendering, and the chapter column is where the measurement itself is explained. Two of the writes are the ones an operator makes often: the triage disposition in Act, covered in <a href="./attention-spine">The attention spine</a>, and the policy desks, covered in <a href="./authority-governance">Authority governance</a> and <a href="./compaction">Compaction &amp; husking</a>.
         </p>
 
         <p>
@@ -278,9 +346,9 @@
             <span class="nav-label">Previous</span>
             <span class="nav-title">Compaction &amp; husking</span>
           </a>
-          <a href="./" class="nav-next">
-            <span class="nav-label">Back to</span>
-            <span class="nav-title">All chapters</span>
+          <a href="./running-the-lens" class="nav-next">
+            <span class="nav-label">Next</span>
+            <span class="nav-title">Running the lens</span>
           </a>
         </nav>
 

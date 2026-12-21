@@ -97,6 +97,7 @@
         <li class="current"><span class="s-num">25</span><a href="./outcome-delivery" class="s-ttl">Outcome delivery</a></li>
         <li><span class="s-num">26</span><a href="./compaction" class="s-ttl">Compaction &amp; husking</a></li>
         <li><span class="s-num">27</span><a href="./dashboard" class="s-ttl">The dashboard</a></li>
+        <li><span class="s-num">28</span><a href="./running-the-lens" class="s-ttl">Running the lens</a></li>
       </ol>
     </aside>
 
@@ -120,6 +121,7 @@
         </p>
 
         <pre><code>{
+  "agentId": "support-agent",
   "postOutcomeStages": {
     "digest-batch":  { "kind": "deferred-delivery", "observability": "declared" },
     "policy-filter": { "kind": "filter", "observability": "declared" },
@@ -131,7 +133,8 @@
   },
   "surfaces": [
     {
-      "surfaceId": "draft-reply",
+      "id": "draft-reply",
+      "dimensions": [{ "id": "tone", "scoring": "llm-judge", "passThreshold": 7 }],
       "postOutcomeStages": ["digest-batch", "policy-filter", "inbox"]
     }
   ]
@@ -175,7 +178,7 @@
         </p>
 
         <p>
-          So the attention spine carries both halves of the finding under one source, <code>reach-gap</code>, with different weight. The <code>horizon</code> variant is a declared scope limit rather than a detected failure, so it rides the quiet coverage band. The <code>shortfall</code> variant is a detected failure, with severity scaled to the observed dark rate.
+          So the attention spine carries both halves of the finding under one source, <code>reach-gap</code>, with different weight. The <code>horizon</code> variant is a declared scope limit rather than a detected failure, so it is an alert (<code>needs-review</code>), never an alarm. The <code>shortfall</code> variant is a detected failure: an alert, or an alarm when most outcomes are going dark.
         </p>
 
         <h2 id="how-to-use-it">How to use it</h2>
@@ -183,6 +186,10 @@
         <h3 id="emit-footprints">Emit footprints</h3>
 
         <pre><code>POST /lens/reach/footprint
+Authorization: Bearer &lt;operator token&gt;
+x-holonograph-run-mode: production
+Content-Type: application/json
+
 {
   "correlationId": "corr_01H...",
   "surfaceId": "draft-reply",
@@ -195,7 +202,7 @@
         </p>
 
         <p>
-          The store dedups by correlation id and stage, keep-first, so retries are safe. The strongest footprint is the user&rsquo;s own return, a reply or a read receipt, emitted on the terminal stage. Without a footprint store wired, or without a contract registry to scope the write, the endpoint answers <code>501</code>.
+          The store dedups by correlation id and stage, keep-first, so retries are safe. The strongest footprint is the user&rsquo;s own return, a reply or a read receipt, emitted on the terminal stage. Send footprints with an operator token: the agent&rsquo;s token gets <code>403</code>. On Firestore the endpoint answers <code>501</code>. Declare stages as <code>declared</code> there: with no footprints to read, outcomes on a <code>reconciled</code> stage would all read as <code>dark</code>.
         </p>
 
         <h3 id="read-the-rate">Read the rate</h3>
@@ -210,7 +217,7 @@
           <table class="guide-table">
             <thead><tr><th>State</th><th>Meaning</th><th>Report</th></tr></thead>
             <tbody>
-              <tr><td><code>measured</code></td><td>The terminal stage is <code>reconciled</code> and outcomes have settled.</td><td>Present.</td></tr>
+              <tr><td><code>measured</code></td><td>The terminal stage is <code>reconciled</code> and something was scored. If nothing has settled yet, <code>darkRate</code> is <code>null</code>.</td><td>Present.</td></tr>
               <tr><td><code>horizon</code></td><td>The terminal stage is <code>declared</code>. The lens is told it exists and cannot observe it.</td><td><code>null</code>. No rate is derived.</td></tr>
               <tr><td><code>no-outcomes</code></td><td>Reconciled, but nothing was scored on the surface in the window.</td><td><code>null</code>.</td></tr>
             </tbody>
@@ -237,13 +244,13 @@
         </div>
 
         <p>
-          The first three are derived today. The last two are declared in the enum so the vocabulary is whole and the fuller model arrives without a wire change. <code>settleMs</code> on the terminal stage sets the boundary between <code>in-flight</code> and <code>dark</code>; absent, the reader&rsquo;s default applies.
+          The first three are derived today. The last two are planned. Not in 0.52.3. They are already in the enum, so they will arrive without a wire change. <code>settleMs</code> on the terminal stage sets the boundary between <code>in-flight</code> and <code>dark</code>; absent, the reader&rsquo;s default applies.
         </p>
 
         <h2 id="reading-the-output">Reading the output</h2>
 
         <p>
-          <code>darkRate</code> is <code>dark / settled</code>, where <code>settled</code> is <code>delivered + dark</code>. In-flight outcomes are excluded from both sides, so an outcome whose fate is still unknown is never counted as either. With nothing settled the rate is <code>null</code> rather than zero.
+          <code>darkRate</code> is the share of settled outcomes that never arrived. In-flight outcomes are left out, so an outcome whose fate is still unknown is never counted as delivered or dark. With nothing settled the rate is <code>null</code> rather than zero.
         </p>
 
         <p>
@@ -256,7 +263,7 @@
 
         <div class="guide-callout">
           <span class="callout-label">Where footprints live</span>
-          The footprint store is append-only and separate from the canonical event store, and it is never an input to the lens hash. Footprints are transient observations, so a backend may fold settled outcomes into per-surface, per-day tallies and prune past the rate window. The derived rate is what persists. Growth is bounded by the in-flight outcomes plus surfaces times days in window, never by every footprint ever emitted.
+          Footprints are held in memory on PostgreSQL, the filesystem backend and the memory backend, and a restart loses them. After a restart, outcomes that were delivered can read as <code>dark</code> until you send their footprints again. Sending them twice is safe, so keep recent footprints on your side and replay them when the lens restarts. Footprints are separate from the event store and are never an input to the lens hash.
         </div>
 
         <h2 id="reference">Reference</h2>
@@ -268,7 +275,7 @@
             <thead><tr><th>Method &amp; path</th><th>Purpose</th></tr></thead>
             <tbody>
               <tr><td><code>GET /lens/reach</code></td><td>The per-surface delivery read: <code>measured</code> rate, or an honest <code>horizon</code>. Takes <code>surfaceId</code>, <code>since</code>, <code>until</code>. Re-derived per read.</td></tr>
-              <tr><td><code>POST /lens/reach/footprint</code></td><td>Emit one observed footprint or a batch. Idempotent. <code>202</code> with the count accepted.</td></tr>
+              <tr><td><code>POST /lens/reach/footprint</code></td><td>Emit one observed footprint or a batch. Idempotent. <code>202</code> with the count accepted. Operator token. <code>501</code> on Firestore.</td></tr>
             </tbody>
           </table>
         </div>
@@ -292,7 +299,7 @@
         <h3 id="where-this-sits">Where this sits</h3>
 
         <p>
-          <a href="./sidecar">Sidecar / OTel integration</a> covers the other direction: the event&rsquo;s trip into the lens, and what happens when a drain channel is unreachable. <a href="./attention-spine">The attention spine</a> carries the <code>reach-gap</code> source and its two bands. The Trust tab in <a href="./dashboard">The dashboard</a> renders this read beside rubric coverage, since both answer whether a green verdict can be believed.
+          <a href="./sidecar">Sidecar / OTel integration</a> covers the other direction: the event&rsquo;s trip into the lens, and what happens when a drain channel is unreachable. <a href="./attention-spine">The attention spine</a> carries the <code>reach-gap</code> source and its two variants. The Trust tab in <a href="./dashboard">The dashboard</a> renders this read beside rubric coverage, since both answer whether a green verdict can be believed.
         </p>
 
         <p>
