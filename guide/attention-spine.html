@@ -85,27 +85,28 @@
         <li><span class="s-num">16</span><a href="./rubric-coverage" class="s-ttl">Rubric coverage and de-saturation</a></li>
         <li><span class="s-num">17</span><a href="./facet-separability" class="s-ttl">Facet separability</a></li>
         <li><span class="s-num">18</span><a href="./judge-modes" class="s-ttl">Judge modes and reflection</a></li>
+        <li><span class="s-num">19</span><a href="./eval-trust" class="s-ttl">Eval trust</a></li>
         <li class="s-part">Seams and soak</li>
-        <li><span class="s-num">19</span><a href="./seams" class="s-ttl">Seams</a></li>
-        <li><span class="s-num">20</span><a href="./seam-monitor" class="s-ttl">The seam monitor</a></li>
-        <li class="current"><span class="s-num">21</span><a href="./attention-spine" class="s-ttl">The attention spine</a></li>
+        <li><span class="s-num">20</span><a href="./seams" class="s-ttl">Seams</a></li>
+        <li><span class="s-num">21</span><a href="./seam-monitor" class="s-ttl">The seam monitor</a></li>
+        <li class="current"><span class="s-num">22</span><a href="./attention-spine" class="s-ttl">The attention spine</a></li>
         <li class="s-part">Authority and governance</li>
-        <li><span class="s-num">22</span><a href="./authority" class="s-ttl">Authority</a></li>
-        <li><span class="s-num">23</span><a href="./authority-governance" class="s-ttl">Authority governance</a></li>
+        <li><span class="s-num">23</span><a href="./authority" class="s-ttl">Authority</a></li>
+        <li><span class="s-num">24</span><a href="./authority-governance" class="s-ttl">Authority governance</a></li>
         <li class="s-part">Operational utilities</li>
-        <li><span class="s-num">24</span><a href="./subscriptions" class="s-ttl">Route a verdict to a human</a></li>
-        <li><span class="s-num">25</span><a href="./outcome-delivery" class="s-ttl">Outcome delivery</a></li>
-        <li><span class="s-num">26</span><a href="./compaction" class="s-ttl">Compaction &amp; husking</a></li>
-        <li><span class="s-num">27</span><a href="./dashboard" class="s-ttl">The dashboard</a></li>
-        <li><span class="s-num">28</span><a href="./running-the-lens" class="s-ttl">Running the lens</a></li>
-        <li><span class="s-num">29</span><a href="./connecting-an-agent" class="s-ttl">Connecting an agent</a></li>
+        <li><span class="s-num">25</span><a href="./subscriptions" class="s-ttl">Route a verdict to a human</a></li>
+        <li><span class="s-num">26</span><a href="./outcome-delivery" class="s-ttl">Outcome delivery</a></li>
+        <li><span class="s-num">27</span><a href="./compaction" class="s-ttl">Compaction &amp; husking</a></li>
+        <li><span class="s-num">28</span><a href="./dashboard" class="s-ttl">The dashboard</a></li>
+        <li><span class="s-num">29</span><a href="./running-the-lens" class="s-ttl">Running the lens</a></li>
+        <li><span class="s-num">30</span><a href="./connecting-an-agent" class="s-ttl">Connecting an agent</a></li>
       </ol>
     </aside>
 
     <main class="guide-main">
       <article>
 
-        <p class="guide-eyebrow">Chapter 21</p>
+        <p class="guide-eyebrow">Chapter 22</p>
         <h1 class="guide-h1">The attention spine</h1>
         <p class="guide-meta"></p>
 
@@ -249,6 +250,10 @@
 Authorization: Bearer &lt;token&gt;
 x-holonograph-run-mode: production</code></pre>
 
+        <p>
+          From code, <code>client.attention({ state: 'untriaged' })</code> takes the same parameters and returns the same page; pass its <code>nextCursor</code> back as <code>cursor</code> for the next. An AI agent reads it as the <code>findings</code> tool: see <a href="./connecting-an-agent">Connecting an agent</a>.
+        </p>
+
         <div class="guide-table-wrap">
           <table class="guide-table">
             <thead><tr><th>Parameter</th><th>What it does</th></tr></thead>
@@ -366,7 +371,7 @@ Content-Type: application/json
               <tr><td><code>false-alarm</code></td><td>disposition</td><td>Adjudicated not real, with a reason. The reason decides whether it records a proposal.</td></tr>
               <tr><td><code>acknowledged</code></td><td>disposition</td><td>Real and accepted: a known blind spot the operator chooses to leave. Parked, not dismissed.</td></tr>
               <tr><td><code>untriaged</code></td><td>state only</td><td>No record yet.</td></tr>
-              <tr><td><code>resolved</code></td><td>state only</td><td>Reserved for a finding whose fix has been applied. Planned. Not in 0.52.3: nothing sets it yet, so close a fixed finding with <code>acknowledged</code>.</td></tr>
+              <tr><td><code>resolved</code></td><td>state only</td><td>Reserved for a finding whose fix has been applied. Planned. Not in 0.52.6: nothing sets it yet, so close a fixed finding with <code>acknowledged</code>.</td></tr>
             </tbody>
           </table>
         </div>
@@ -484,7 +489,7 @@ Content-Type: application/json
 
   <footer class="guide-footer">
     <span>© 2026 Precision Innovations LLC</span>
-    <span>Chapter 21 · The attention spine</span>
+    <span>Chapter 22 · The attention spine</span>
     <span>Patent pending <span class="dot">·</span> <span data-guide-version></span></span>
   </footer>
 <script src="./_assets/guide-search.js"></script>

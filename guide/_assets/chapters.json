@@ -149,6 +149,14 @@
     },
     {
       "num": "19",
+      "slug": "eval-trust",
+      "title": "Eval trust",
+      "group": "Judge validity",
+      "status": "live",
+      "blurb": "How much of a judged score is noise, whether the judge can be trusted, and who moved it: re-scores, reviews, the judge code version."
+    },
+    {
+      "num": "20",
       "slug": "seams",
       "title": "Seams",
       "group": "Seams and soak",
@@ -156,7 +164,7 @@
       "blurb": "An interpreted value driving a decision. Permanent, closeable, not removable."
     },
     {
-      "num": "20",
+      "num": "21",
       "slug": "seam-monitor",
       "title": "The seam monitor",
       "group": "Seams and soak",
@@ -164,7 +172,7 @@
       "blurb": "Finding seams in source, adjudicating them, registering them, and soaking them."
     },
     {
-      "num": "21",
+      "num": "22",
       "slug": "attention-spine",
       "title": "The attention spine",
       "group": "Seams and soak",
@@ -172,7 +180,7 @@
       "blurb": "One operator lifecycle over every finding the lens produces."
     },
     {
-      "num": "22",
+      "num": "23",
       "slug": "authority",
       "title": "Authority",
       "group": "Authority and governance",
@@ -180,7 +188,7 @@
       "blurb": "The per-surface state that the declared prerequisites are satisfied on the record."
     },
     {
-      "num": "23",
+      "num": "24",
       "slug": "authority-governance",
       "title": "Authority governance",
       "group": "Authority and governance",
@@ -188,7 +196,7 @@
       "blurb": "The approver gate, the acknowledgement that releases a tear, and the policy that sets what one release covers."
     },
     {
-      "num": "24",
+      "num": "25",
       "slug": "subscriptions",
       "title": "Route a verdict to a human",
       "group": "Operational utilities",
@@ -196,7 +204,7 @@
       "blurb": "Fire a signed webhook when a predicate over the lens’s own verdicts crosses a line."
     },
     {
-      "num": "25",
+      "num": "26",
       "slug": "outcome-delivery",
       "title": "Outcome delivery",
       "group": "Operational utilities",
@@ -204,7 +212,7 @@
       "blurb": "Whether a scored outcome ever reached the user, and where the lens stops being able to observe it."
     },
     {
-      "num": "26",
+      "num": "27",
       "slug": "compaction",
       "title": "Compaction & husking",
       "group": "Operational utilities",
@@ -212,7 +220,7 @@
       "blurb": "Removing bulky payload from an aging event while structured fields stay."
     },
     {
-      "num": "27",
+      "num": "28",
       "slug": "dashboard",
       "title": "The dashboard",
       "group": "Operational utilities",
@@ -220,7 +228,7 @@
       "blurb": "Four tabs, the panels that open over them, and the documented read behind each."
     },
     {
-      "num": "28",
+      "num": "29",
       "slug": "running-the-lens",
       "title": "Running the lens",
       "group": "Operational utilities",
@@ -228,7 +236,7 @@
       "blurb": "Storage, tokens, the license, updates, backups, erasing and limits."
     },
     {
-      "num": "29",
+      "num": "30",
       "slug": "connecting-an-agent",
       "title": "Connecting an agent",
       "group": "Operational utilities",

@@ -515,6 +515,8 @@ Field	Shape	What it declares
 
 `scoring`	enum (req)	`exact-match`, `llm-judge` or `custom`. Sets the score codomain, and gates which of the fields below are legal.
 
+`liveness`	boolean (opt)	`true` when the dimension only records that the call returned an answer, not a grade of it. A call whose only results are such dimensions reads “not judged”, or “call failed” if one failed, never “pass”. It changes no score, gate or finding.
+
 `rubricRef`	string (opt)	Path to the rubric, for `llm-judge`. When the dimension is a live gate, registration *resolves and reads* the file: an unresolvable gate rubric is rejected at `POST`, not warned about at runtime. A relative path resolves against the daemon's rubric root. A non-gated ref is left to your own eval pipeline and is not resolved.
 
 `passThreshold`	number (opt)	Where this dimension passes, on the `scoring` strategy's scale. Omit for pass/fail-only dimensions. Registration rejects an out-of-range value, which is what catches a `0.5` meant as a probability on a 0–10 judge.
@@ -1225,7 +1227,7 @@ Option	Shape	Notes
 
 `endpoint`	string	URL where your running Holonograph lens is reachable. The server listens on port 8787 unless `APERTURE_PORT` says otherwise.
 
-`token`	string (opt)	Bearer token, when the lens requires one. Give an agent its own limited token: it can make calls, report outcomes and read the contract, and nothing else, so `contract.register` and reading events answer `403`. See [Running the lens](./running-the-lens).
+`token`	string (opt)	Bearer token, when the lens requires one. Give an agent its own limited token: it can make calls, report outcomes and read the contract, and nothing else, so `contract.register` and reading events answer `403`. A reader token does the reverse: it reads and records reviews, and cannot make calls. See [Running the lens](./running-the-lens).
 
 `runMode`	enum (opt)	One of the canonical modes (`production`, `test`, `eval`, `replay`, `local_dev`). Sent as `x-holonograph-run-mode` on every request. Can be resolved per-call at request time; see [Run modes](./run-modes).
 
@@ -1236,6 +1238,8 @@ Option	Shape	Notes
 `emit`	object (opt)	Delivery mode + buffering configuration for evaluation events. Four modes (`sync`, `buffered`, `otlp`, `dual`) trade caller latency against throughput and export path. Defaults to `{ mode: "sync" }`. See [Delivery modes](#delivery-modes) below.
 
 `captureRawRequest`	boolean (opt)	Store the request, which is your prompt, with each record. Default `false`, so prompts are not kept. Fixtures made from a record, live multiplex runs and the reads that compare a judge with its prompt all need it.
+
+`judgeCodeVersion`	string (opt)	A version of your judge code, stamped on every dimension that carries a `judge` identity. Use a hash of the judge code files, not a deploy commit. See [Eval trust](./eval-trust#declare-the-judge-code-version).
 
 `onUnknownColumn`	enum (opt)	What to do with a column the contract does not declare: `warn` (default, still sent), `throw`, or `ignore`.
 
@@ -1250,8 +1254,6 @@ Option	Shape	Notes
 `onCoverageDivergence`	enum (opt)	Whether to log a line when the columns you send differ from the ones your contract declares: `warn` (default) or `ignore`. Checked once per client, in `sync` mode only.
 
 `fetch`	function (opt)	A `fetch` of your own, for tests or an unusual runtime.
-
-        The two timeouts and `onCoverageDivergence` work in client 0.29.1, but its types do not list them yet.
 
 ### The substrate object
 
@@ -1608,7 +1610,7 @@ POST /lens/saturation/audit
         If the judge turns out to be blind to the misuse, do not rank by its score. Fix the rubric first.
 
           What this read gives you
-          The reliability corpus also lists an entry named `saturating-anchor-regime`. In 0.52.3 this read never fills it in, so it always says `not-applicable`. Do not take that as a clean result; use the audit above.
+          The reliability corpus also lists an entry named `saturating-anchor-regime`. In 0.52.6 this read never fills it in, so it always says `not-applicable`. Do not take that as a clean result; use the audit above.
 
 ### Multiplex: grade the observers
 
@@ -1747,9 +1749,29 @@ const handle = await client.callDirectly(rawRequest);
 
         Prefer `messages.create` for anything user-facing. `callDirectly` is for the cases above, not the everyday path.
 
+## Findings, eval trust and reviews
+
+        Reads for the operator’s token or a reader token. The agent’s token gets `403`.
+
+Method	Returns	Chapter
+
+`attention(query?)`	The findings, ranked by severity, a page at a time. Pass `nextCursor` back as `cursor`.	[The attention spine](./attention-spine#read-the-queue)
+
+`evalTrust({ surfaceId })`	The eval trust readout for one surface.	[Eval trust](./eval-trust)
+
+`judgeRescore.proposal(query)`	Which production judgments to score again, and what it will cost.
+
+`judgeRescore.repeatability(query?)`	How often the judge’s verdict flipped on a re-score.
+
+`reviews.sample(query)`	Which judgments to review.
+
+`reviews.record(review)`	Records a reviewer’s pass or fail.
+
+`operator()`	The operator id your token stands for: `{ operatorId, verified }`.
+
 ## Reads the client does not wrap
 
-        The reads an integration reaches for that have no client method. Call them over HTTP at the paths below. An agent's own token opens only health, version, release, license and `POST /lens/availability/mark`; the rest need the operator's. For an AI agent rather than code, the lens serves its reads as MCP tools: see [Connecting an agent](./connecting-an-agent).
+        The reads an integration reaches for that have no client method. Call them over HTTP at the paths below. An agent’s own token opens only health, version, release, license, the contract and `POST /lens/availability/mark`; the rest need the operator’s token or a reader token. A reader token reads events only where the deployment allows it. For an AI agent rather than code, the lens serves its reads as MCP tools: see [Connecting an agent](./connecting-an-agent).
 
 Method & path	Purpose
 
@@ -1918,7 +1940,7 @@ Code	Status	Meaning
 
 `internal`	500	An uncaught exception. Report it.
 
-**Defined, but not returned in 0.52.3**
+**Defined, but not returned in 0.52.6**
 
 `unauthenticated`, `missing_runmode`	401, 400	These two refusals arrive with their status and no `code`. See above.
 
@@ -2106,7 +2128,7 @@ Field	Shape	Notes
 
 `vendorOptions`	object (opt)	Options only that vendor has. Each vendor has a list of allowed keys, and any other is a `400`.
 
-`stream`	boolean (opt)	Accepted, but streaming is planned and not in 0.52.3. The call completes and sets `streamingDowngraded`.
+`stream`	boolean (opt)	Accepted, but streaming is planned and not in 0.52.6. The call completes and sets `streamingDowngraded`.
 
 `correlationId`	string (opt)	Pre-existing correlation id to bind this call to a prior evaluation.
 
@@ -4988,6 +5010,8 @@ Field	What to send
 
 `failureTagsVersion`	The version of the failure tags in the rubric, if it has them.
 
+`codeVersion`	A version of your judge code: a hash of the files around the judge call, not a deploy commit. The client’s `judgeCodeVersion` option sets it on every judged dimension. See [Eval trust](./eval-trust#declare-the-judge-code-version).
+
         All of them are optional. What you leave out is recorded as not known.
 
 ### Let the lens see the judge call
@@ -5012,7 +5036,7 @@ Field	What to send
 
           - Set `judgePendingStalenessMs` on the answering surface. A verdict still missing after that long raises a `judge-pending-stale` finding. If you do not set it, a judge that has stopped shows up only as a gap in coverage.
 
-        `GET /lens/events` returns records as they were stored. Add `resolveVerdicts=1` to see each late verdict on the answer it belongs to.
+        `GET /lens/events` returns records as they were stored. Add `resolveVerdicts=1` to see each late verdict on the answer it belongs to. Explore in the dashboard and the `events_search` tool always do. An answer whose verdict has not arrived reads “waiting for judge”, and “judge didn’t answer” once `judgePendingStalenessMs` has passed.
 
 ### When the lens says your judge may not be running
 
@@ -5036,7 +5060,7 @@ Field	What to send
 
 ## Why reflection is gated
 
-          Planned. Not in 0.52.3.
+          Planned. Not in 0.52.6.
           Holonograph does not certify, grant or revoke reflection yet. This section and the next three describe the design. What ships today is the gate's `failureAction: "retry"`, described in "Gate a dimension" above: it adds your fixed `augmentPrompt` and tries again, up to the cap. It works as soon as you configure it, with none of the checks below. The warning in this section applies to it now.
 
         Reflection turns a judge from an evaluator you read into an optimization target the producer
@@ -5060,7 +5084,7 @@ Field	What to send
 
 ## What has to hold before a cell reflects
 
-        **Planned. Not in 0.52.3.** Reflection will unlock for a `judge × rubric × facet × surface` cell when
+        **Planned. Not in 0.52.6.** Reflection will unlock for a `judge × rubric × facet × surface` cell when
           all of the following hold. The gate is dual: Holonograph will compute the statistical pass, then a
           human confirms. Until then this is a good list to check by hand before you turn on a retry.
 
@@ -5075,7 +5099,7 @@ Field	What to send
 
 ## What reflection does
 
-        **Planned. Not in 0.52.3.** A failing response returns to the producer with the judge's grounded critique attached, and the
+        **Planned. Not in 0.52.6.** A failing response returns to the producer with the judge's grounded critique attached, and the
           producer retries, capped. The retry that ships today adds the fixed text you configured and does not
           pass on what the judge said. Reflection is the soft tier of the judge's authority over delivery: it
           can send the producer back, it cannot block. Blocking remains deterministic code in the gate, or
@@ -5083,7 +5107,7 @@ Field	What to send
 
 ## Revocation
 
-        **Planned. Not in 0.52.3.** The grant is revoked on any change to the identity it was computed on. A new judge model, a
+        **Planned. Not in 0.52.6.** The grant is revoked on any change to the identity it was computed on. A new judge model, a
           revised rubric, a changed context scope: the cell certifies again or it does not reflect. This is
           the authority machinery applied to the judge rather than to the producer, and it suspends the same
           way for the same reasons.
@@ -5123,16 +5147,234 @@ Method & path	Purpose
 
         Your own reflection loop remains yours to run; nothing here prevents it. The claim is narrower: a retry loop against a judge you have not checked spends tokens to apply pressure in an unknown direction.
 
-        In release 0.52.3 the observing modes, the gate and its configured retry are built. Certified
+        In release 0.52.6 the observing modes, the gate and its configured retry are built. Certified
           reflection is planned.
 
 ---
 
-### Chapter 19 — Seams
+### Chapter 19 — Eval trust
+
+_Permalink: https://holonograph.ai/guide/eval-trust_
+
+Chapter 19
+
+# Eval trust
+
+        How much of a judged score is noise, whether the judge can be trusted, and who moved the score last. The lens reads it from your production judgments, the re-scores you send and the reviews you record, one judged dimension at a time.
+
+## What it is
+
+        A judged score moves for four reasons: your agent, the model the vendor serves, the judge, and chance. The eval trust readout takes each judged dimension of a surface and puts the four side by side.
+
+Part	What it tells you	Where it comes from
+
+**Run it again**	How far the score moves when the same input comes back, and how much of the score’s spread that accounts for.	Inputs that recurred in production. A fixture replay adds its own floor, when you ran one.
+
+**The judge**	How often the judge changes its verdict when it scores the same output again, and how far its score moves.	Re-scores you send.
+
+**Reviewers**	How often a reviewer agrees with the judge. Of the judge’s fails, the share a reviewer passed; of its passes, the share a reviewer failed. How often two reviews of one item agree.	Reviews you record.
+
+**Since the last change**	A daily band around the stable stretch, the latest shift in pass rate, and who controls each change that lines up with it: you, the vendor, or the judge.	Production judgments and the drift report.
+
+        Each judge identity is measured on its own. A new judge model, rubric, scope or judge code starts a new measurement, and one taken under an earlier judge reads as stale. What has not been measured comes back tagged, never as zero.
+
+## Why it matters
+
+        A drop in pass rate reads as a regression in your agent. It can as easily be a judge that flips on the same answer, a model the vendor swapped behind the same name, or a day with few calls. Before you act on a shift, the readout says how much of it is noise and which change lines up with it.
+
+        The judge gets the same scrutiny as the agent. A judge that changes its mind on one answer in five, or that reviewers overrule on a fifth of its fails, is a finding about the judge. Fixing the agent would not move it.
+
+## How to use it
+
+### Read the readout
+
+        In the dashboard, open **Trust** and pick a surface in the **Eval trust** section. From code:
+
+```
+const trust = await client.evalTrust({ surfaceId: 'support.reply' });
+// GET /lens/eval-trust?surfaceId=support.reply
+```
+
+        Pass `since` and `until` to read a window other than the default. The readout needs the operator’s token or a reader token; the agent’s token gets `403`.
+
+### Declare the judge code version
+
+        When your agent runs its own judge, a change to the code around the judge’s model call can move scores as much as a new model: how it builds the judge’s input, parses the reply, applies pass rules. Tell the lens which judge code produced each score:
+
+```
+const client = new HolonographClient({ /* ... */ judgeCodeVersion: 'judge-code-3f9a1c' });
+```
+
+        The client stamps it on every dimension that carries a `judge` identity; a value you set on a dimension wins. Use a hash of the judge code files, not the deploy’s commit: that changes on every deploy, and would mark every judge measurement stale. Set it before you re-score or review. A re-score under new code of a judgment made without it is counted as an identity mismatch, not a flip.
+
+### Measure the judge: re-scores
+
+        Score some production judgments again with the same judge, and the lens reports how often the verdict flips. Ask the lens which ones first. The proposal favours judgments near the pass mark, where a flip changes the outcome, and says what the run will cost before you make any call:
+
+```
+const proposal = await client.judgeRescore.proposal({
+  surfaceId: 'support.reply.judge', // the judge surface
+  dimensionId: 'accuracy',
+});
+// proposal.items: the judgments to score again
+// proposal.costEstimate: judge calls, projected tokens, and USD when every model is priced
+```
+
+        Run your judge again on each item’s stored output, once per entry in `item.correlationIds`. Send each new score as you send any judge verdict, from a client constructed with `runMode: 'replay'` and `substrate.provenance: 'replay'`, with `cohortTags: item.cohortTags` and that correlation id. Sent that way, a re-score never changes a production result. Then read the result:
+
+```
+const repeatability = await client.judgeRescore.repeatability({ surfaceId: 'support.reply.judge' });
+```
+
+        The same seed and the same judgments give the same proposal, so a run can be repeated or split across days.
+
+### Check the judge against a person: reviews
+
+        A reviewer records a pass or fail on a judged dimension, and the lens reports how often the reviewer agrees with the judge. The reviewer can be a person, or a model in a rater role. Ask the lens which judgments to review. It proposes disputed items first, then judge fails, then some judge passes, and marks a few for a second, replicate review:
+
+```
+const sample = await client.reviews.sample({ surfaceId: 'support.reply', dimensionId: 'accuracy' });
+
+for (const item of sample.items) {
+  await client.reviews.record({
+    subjectEventId: item.subjectEventId,
+    judgeEventId: item.judgeEventId,
+    dimensionId: item.dimensionId,
+    verdict: 'fail', // the reviewer's own call: 'pass' or 'fail'
+    reviewerId: 'reviewer-2',
+    selectedBy: 'review-sample',
+    sampleId: sample.sampleId,
+    reviewId: `reviewer-2:${item.subjectEventId}`, // optional; makes a resend a no-op
+  });
+}
+```
+
+        Only reviews of a proposed sample count toward agreement, and only under the judge in production now. A review you record for another reason is kept and counted as left out. Send `replicateOf`, the first review’s event id, for an item’s second review. If a reviewer reviews an item again, the newer review replaces the earlier one in the agreement, and the earlier one is counted as superseded.
+
+          A review is not a lesson
+          A review is a record of its own. It carries a verdict and an optional short reason code from your own list, never a corrected answer or free text, and it changes no production result.
+
+### Your operator id
+
+        `reviewerId` is a label you choose for who judged the item: a short code of letters, digits and `_ . : + -`, at most 64 characters, never a name or an email address. Your **operator id** comes from your token. Whoever runs the lens can give each operator a token of their own in an identity map, and every review is then recorded under the operator id the map gives that token. To see yours:
+
+```
+const { operatorId, verified } = await client.operator();
+// { operatorId: 'reviewer-team', verified: true }, or { operatorId: null, verified: false }
+// when no identity map names the token.
+```
+
+        The same answer is at `GET /lens/operator`, and the dashboard shows it in **Settings** under the token. A lens built with operator authorization refuses a review from a token that no identity map names (`403`). A reader token can record reviews too: see [Connecting an agent](./connecting-an-agent).
+
+## Reading the output
+
+        `GET /lens/eval-trust` returns one row per judged dimension of the surface:
+
+Field	What it holds
+
+`passThreshold`	The pass mark from the contract, or null when it declares none.
+
+`scores`	Scored judgments in the window, their mean and spread. Null for a pass/fail dimension.
+
+`verdicts`	Judgments with a verdict, and their pass rate.
+
+`repeatNoise`	Recurring inputs, their judgments, how far the score moves between them, and the share of the total spread that is. Null when no input recurred.
+
+`replayFloor`	The latest fixture-replay floor and whether it was measured under the judge in use now. See [Variance isolation](./variance-isolation).
+
+`judges`	One entry per judge: its identity, its `repeatability` from re-scores (flip rate, how far the score moves, freshness), and its `reviews` (agreement, false fails, false passes, reviewer consistency, and each disagreement).
+
+`change`	Whether the band is on score or pass rate, when the stable stretch began, its level, the daily band (each day’s value and whether it fell outside), and `lastChange`: when, the pass rate before and after, and `movedBy`.
+
+`movedBy`	Each change that lines up with the shift: `who` controls it (`you`, `vendor`, `judge` or `unattributed`), the column, its old and new value, and how sure the lens is.
+
+`tags`	What the readout does not know, or what needs a look. Below.
+
+`reviewsExcluded`	Reviews left out of every judge’s agreement: `other` (not from a sample), `noJudgeLink` (no judge verdict found), `otherJudge` (a judge not in production now).
+
+`identityCoverage`	Judgments, and how many carried a judge identity and a judge code version.
+
+Tag	Means
+
+`judge-identity-missing`	Some scored judgments carry no judge identity.
+
+`judge-code-version-not-declared`	Judgments carry an identity but no judge code version.
+
+`no-rescores`	The judge has never been re-scored.
+
+`judge-floor-stale`	The judge in production is not the one re-scored.
+
+`no-repeated-inputs`	No input recurred, so repeat noise is not measured.
+
+`no-replay-floor`, `replay-floor-stale`	No fixture-replay floor, or one measured under another judge.
+
+`no-pass-threshold`	The contract declares no pass mark, so a flip cannot be read against an outcome.
+
+`change-untestable`	No two neighbouring days had enough judgments to test for a change.
+
+`outside-band`	The latest day is outside the band.
+
+        A judge’s review agreement carries its own tags: `no-reviews`, `reviewer-consistency-unmeasured` (no replicate reviews), and `reviews-cover-fails-only` or `reviews-cover-passes-only`, when false passes or false fails cannot be read yet.
+
+        `GET /lens/judge-repeatability` returns one row per judge surface, dimension and judge identity with usable re-scores: originals and re-scores, how far the score moved, the flip rate near the pass mark and across the rest, whether the judge in production now is the one measured, and the re-scores it could not use, by reason. With none, `empty` says why (`no-rescores`).
+
+## Reference
+
+### Endpoints
+
+Method & path	Client	Parameters
+
+`GET /lens/eval-trust`	`evalTrust`	`surfaceId`; `since`, `until`
+
+`GET /lens/judge-rescore/proposal`	`judgeRescore.proposal`	`surfaceId` (the judge surface), `dimensionId`; `n` judgments (default 40), `k` re-scores each (default 2), `seed`, `band` around the pass mark (default 1), `passThreshold` (else the contract’s), `since`, `until`
+
+`GET /lens/judge-repeatability`	`judgeRescore.repeatability`	`surfaceId`, `dimensionId`, `since`, `until`, all optional
+
+`GET /lens/reviews/sample`	`reviews.sample`	`surfaceId`, `dimensionId`; `n` items (default 40), `replicates` (default 20), `seed`, `since`, `until`
+
+`POST /lens/reviews`	`reviews.record`	The review, below. `201` when recorded; `200` with the first review when the `reviewId` was already recorded
+
+`GET /lens/operator`	`operator`	None
+
+        Every one takes the operator’s token or a reader token. The agent’s token gets `403`. Over MCP they are the tools `eval_trust`, `judge_rescore_proposal`, `judge_repeatability`, `review_sample` and `review_record`.
+
+### The review
+
+Field	Shape	Notes
+
+`subjectEventId`	string	The judged call. An unknown id is `404`.
+
+`judgeEventId`	string (opt)	The judge verdict reviewed, when the judge sent it as a record of its own. It must have judged this call on `dimensionId`, or the review is refused (`400`). Leave it out when the score is on the call itself.
+
+`dimensionId`	string	The dimension reviewed.
+
+`verdict`	`pass` or `fail`	The reviewer’s own call.
+
+`reviewerId`	label	Who judged the item. Letters, digits and `_ . : + -`, at most 64.
+
+`selectedBy`	`review-sample` or `other`	Only `review-sample` counts toward agreement.
+
+`sampleId`	label	Required with `review-sample`, refused otherwise.
+
+`replicateOf`	string (opt)	The first review’s event id, for a second review of the item.
+
+`reasonCode`	label (opt)	A short code from your own list.
+
+`reviewedAt`	instant (opt)	When the reviewer decided. Defaults to the time of the post.
+
+`reviewId`	label (opt)	Your id for the review. A resend with the same id is a no-op. Without it, a retry records a second review.
+
+### What is stored
+
+        A review is stored as an `analysis.review-outcome` record under your operator id. It is not an event of your agent, so no production read counts it. A re-score is a `replay` judge event tagged `judge.rescore-of=`, which production results leave out. The readout itself is worked out again on every read and is never stored.
+
+---
+
+### Chapter 20 — Seams
 
 _Permalink: https://holonograph.ai/guide/seams_
 
-Chapter 19
+Chapter 20
 
 # Seams
 
@@ -5239,11 +5481,11 @@ Shape	Form
 
 ---
 
-### Chapter 20 — The seam monitor
+### Chapter 21 — The seam monitor
 
 _Permalink: https://holonograph.ai/guide/seam-monitor_
 
-Chapter 20
+Chapter 21
 
 # The seam monitor
 
@@ -5521,11 +5763,11 @@ Method & path	Purpose
 
 ---
 
-### Chapter 21 — The attention spine
+### Chapter 22 — The attention spine
 
 _Permalink: https://holonograph.ai/guide/attention-spine_
 
-Chapter 21
+Chapter 22
 
 # The attention spine
 
@@ -5637,6 +5879,8 @@ Authorization: Bearer
 x-holonograph-run-mode: production
 ```
 
+        From code, `client.attention({ state: 'untriaged' })` takes the same parameters and returns the same page; pass its `nextCursor` back as `cursor` for the next. An AI agent reads it as the `findings` tool: see [Connecting an agent](./connecting-an-agent).
+
 Parameter	What it does
 
 `surfaceId`, `source`	One surface, or one finding source.
@@ -5744,7 +5988,7 @@ Value	Kind	Meaning
 
 `untriaged`	state only	No record yet.
 
-`resolved`	state only	Reserved for a finding whose fix has been applied. Planned. Not in 0.52.3: nothing sets it yet, so close a fixed finding with `acknowledged`.
+`resolved`	state only	Reserved for a finding whose fix has been applied. Planned. Not in 0.52.6: nothing sets it yet, so close a fixed finding with `acknowledged`.
 
 ### Reasons for a false alarm
 
@@ -5837,11 +6081,11 @@ Method & path	Purpose
 
 ---
 
-### Chapter 22 — Authority
+### Chapter 23 — Authority
 
 _Permalink: https://holonograph.ai/guide/authority_
 
-Chapter 22
+Chapter 23
 
 # Authority
 
@@ -5925,7 +6169,7 @@ Served model or judge model	A tear. The grant is `suspended`, with the change in
 
         Acknowledging does not restore a grant. The surface earns it again on the calls made since the change.
 
-        Each dependency carries a condition. Today every one is `identity`: the dependency must be the same thing. Three others are in the schema and are planned. Not in 0.52.3.
+        Each dependency carries a condition. Today every one is `identity`: the dependency must be the same thing. Three others are in the schema and are planned. Not in 0.52.6.
 
 Condition	The grant holds while the dependency	Today
 
@@ -5980,11 +6224,11 @@ Method & path	Purpose
 
 ---
 
-### Chapter 23 — Authority governance
+### Chapter 24 — Authority governance
 
 _Permalink: https://holonograph.ai/guide/authority-governance_
 
-Chapter 23
+Chapter 24
 
 # Authority governance
 
@@ -6000,7 +6244,7 @@ Chapter 23
 
         With one shared operator token, the lens takes the name as given. Give each person a token of their own and the lens checks the name against the token, refusing a mismatch with `403`. The agent’s token cannot take any of these actions. See [Running the lens](./running-the-lens).
 
-        Who *may* act is a separate question. In 0.52.3 any operator token may take any of these actions, and each is stamped with the name. Granting actions to some operators and not others, through your own identity system, is planned. Not in 0.52.3. The action names below are the vocabulary it will use.
+        Who *may* act is a separate question. An operator token may take any of these actions, and each is stamped with the name. A reader token may take none of them: its one action is recording a review (`reviews.record`), stamped with its operator id. See [Connecting an agent](./connecting-an-agent). Granting actions to some operators and not others, through your own identity system, is planned. Not in 0.52.6. The action names below are the vocabulary it will use.
 
 Action	Gates
 
@@ -6148,11 +6392,11 @@ Code	Status	Meaning
 
 ---
 
-### Chapter 24 — Route a verdict to a human
+### Chapter 25 — Route a verdict to a human
 
 _Permalink: https://holonograph.ai/guide/subscriptions_
 
-Chapter 24
+Chapter 25
 
 # Route a verdict to a human
 
@@ -6362,11 +6606,11 @@ Method & path	Purpose
 
 ---
 
-### Chapter 25 — Outcome delivery
+### Chapter 26 — Outcome delivery
 
 _Permalink: https://holonograph.ai/guide/outcome-delivery_
 
-Chapter 25
+Chapter 26
 
 # Outcome delivery
 
@@ -6481,7 +6725,7 @@ Disposition	Derived from
 
 `expired`	A declared freshness deadline passed before delivery.
 
-        The first three are derived today. The last two are planned. Not in 0.52.3. They are already in the enum, so they will arrive without a wire change. `settleMs` on the terminal stage sets the boundary between `in-flight` and `dark`; absent, the reader’s default applies.
+        The first three are derived today. The last two are planned. Not in 0.52.6. They are already in the enum, so they will arrive without a wire change. `settleMs` on the terminal stage sets the boundary between `in-flight` and `dark`; absent, the reader’s default applies.
 
 ## Reading the output
 
@@ -6528,11 +6772,11 @@ Field	Where	Meaning
 
 ---
 
-### Chapter 26 — Compaction & husking
+### Chapter 27 — Compaction & husking
 
 _Permalink: https://holonograph.ai/guide/compaction_
 
-Chapter 26
+Chapter 27
 
 # Compaction & husking
 
@@ -6708,11 +6952,11 @@ Method & path	Purpose
 
 ---
 
-### Chapter 27 — The dashboard
+### Chapter 28 — The dashboard
 
 _Permalink: https://holonograph.ai/guide/dashboard_
 
-Chapter 27
+Chapter 28
 
 # The dashboard
 
@@ -6727,7 +6971,7 @@ Chapter 27
           What each credential gates
           Basic auth on the dashboard path gates the UI bundle and nothing else. The bearer token in the settings dialog is what reads the lens. Setting the first does not protect the API, and setting the second does not hide the page. Use an operator token here: the agent’s token cannot read the records. See [Running the lens](./running-the-lens).
 
-        Settings holds three things: the lens endpoint, the bearer token, and whether to poll. They persist in the browser. Three URL parameters change the mode without being saved: `?mock=true` renders canned data for a demo, `?embed=1` hides the operator chrome for an iframed lens and defaults the palette to dark, and `?theme=light` or `dark` pins the palette for that load only.
+        Settings holds three things: the lens endpoint, the bearer token, and whether to poll. They persist in the browser. Under the token it shows the operator id the lens gives that token. Three URL parameters change the mode without being saved: `?mock=true` renders canned data for a demo, `?embed=1` hides the operator chrome for an iframed lens and defaults the palette to dark, and `?theme=light` or `dark` pins the palette for that load only.
 
         The header carries a version chip. It shows the active contract version and the agent’s name. If the registered contract has no version, it shows the configured lens version labelled `binary`. With no contract registered at all it shows an error, `err 404`.
 
@@ -6747,13 +6991,13 @@ Tab	The question	Reads
 
 **Act**	What needs attention now.	`GET /lens/attention`, `GET /lens/attention/evidence`, `POST /lens/attention/triage` and `/batch`, `POST /lens/authority/tear/acknowledge`
 
-**Trust**	Can I believe the numbers, and where am I blind.	`GET /lens/verdict-reliability`, `GET /lens/reach`, `GET /lens/facet-coverage`, `GET /holonograph/contract`, `GET /lens/judge-claim-coverage`, `POST /lens/co-groundedness/screen`
+**Trust**	Can I believe the numbers, and where am I blind.	`GET /lens/eval-trust`, `GET /lens/verdict-reliability`, `GET /lens/reach`, `GET /lens/facet-coverage`, `GET /holonograph/contract`, `GET /lens/judge-claim-coverage`, `POST /lens/co-groundedness/screen`
 
 **Curate**	What change should I propose and approve.	`GET /holonograph/contract`, `GET /lens/facet-coverage`, plus the desks below
 
 **Explore**	What do the raw events say.	`GET /lens/events`, `GET /lens/events/{id}` and its `/judge-verdicts`, `GET /lens/events/provenance-counts`, `GET /lens/verdict-reliability`, `GET /holonograph/contract`, `GET /lens/availability`
 
-        Trust is the standing-health counterpart to Act: the readouts you check before believing a clean verdict. Explore is the bench the other three route down into, scoped by whatever row sent you there.
+        Trust is the standing-health counterpart to Act: the readouts you check before believing a clean verdict. Its first section is [Eval trust](./eval-trust). Explore is the bench the other three route down into, scoped by whatever row sent you there.
 
 ### Act
 
@@ -6797,7 +7041,9 @@ Authority policy	Choose what one tear acknowledgement covers.
 
         Pick surfaces from a list grouped by agent, one or several at a time, with their judges underneath and deprecated ones last. Then narrow by record type (Scored, Internal, System), by Pass or Fail, by date, or by provenance, which shows how many events each has. Paste an event id to open that event.
 
-        An event opens on the right with its four layers and every judgment of it, one card per judge.
+        The search box narrows the list to records that contain what you type, anywhere in them; a pasted record or call id narrows it to that record or call.
+
+        Each call shows its judge’s verdict, also when the judge sent it as a record of its own. A call still waiting reads “waiting for judge”, then “judge didn’t answer” once the surface’s `judgePendingStalenessMs` has passed. A call with no judgment reads “not judged”, or “call failed”, never “pass”. An event opens on the right with its four layers and every judgment of it, one card per judge.
 
 ### The slide-overs
 
@@ -6899,11 +7145,11 @@ Route	Behavior
 
 ---
 
-### Chapter 28 — Running the lens
+### Chapter 29 — Running the lens
 
 _Permalink: https://holonograph.ai/guide/running-the-lens_
 
-Chapter 28
+Chapter 29
 
 # Running the lens
 
@@ -6963,7 +7209,9 @@ An entry with `"tier": "reader"`	An agent or a reviewing model	The reads the age
 ]
 ```
 
-        An entry’s `tier` is `reader`, or left out for a person. Any other value stops the lens at startup.
+        An entry’s `tier` is `reader`, or `operator` for a person, which is the same as leaving it out. Any other value stops the lens at startup.
+
+        To see the operator id a token stands for, open **Settings** in the dashboard, or read `GET /lens/operator`: `{ "operatorId": "first-person", "verified": true }`, or `{ "operatorId": null, "verified": false }` when no entry names the token.
 
         The dashboard page has a password of its own, `APERTURE_DASHBOARD_PASSWORD`, with the user name `operator`. Without it, anyone who can reach the address can open the page, but still needs a token to see any data.
 
@@ -7095,11 +7343,11 @@ Method & path	Purpose
 
 ---
 
-### Chapter 29 — Connecting an agent
+### Chapter 30 — Connecting an agent
 
 _Permalink: https://holonograph.ai/guide/connecting-an-agent_
 
-Chapter 29
+Chapter 30
 
 # Connecting an agent
 

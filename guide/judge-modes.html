@@ -85,20 +85,21 @@
         <li><span class="s-num">16</span><a href="./rubric-coverage" class="s-ttl">Rubric coverage and de-saturation</a></li>
         <li><span class="s-num">17</span><a href="./facet-separability" class="s-ttl">Facet separability</a></li>
         <li class="current"><span class="s-num">18</span><a href="./judge-modes" class="s-ttl">Judge modes and reflection</a></li>
+        <li><span class="s-num">19</span><a href="./eval-trust" class="s-ttl">Eval trust</a></li>
         <li class="s-part">Seams and soak</li>
-        <li><span class="s-num">19</span><a href="./seams" class="s-ttl">Seams</a></li>
-        <li><span class="s-num">20</span><a href="./seam-monitor" class="s-ttl">The seam monitor</a></li>
-        <li><span class="s-num">21</span><a href="./attention-spine" class="s-ttl">The attention spine</a></li>
+        <li><span class="s-num">20</span><a href="./seams" class="s-ttl">Seams</a></li>
+        <li><span class="s-num">21</span><a href="./seam-monitor" class="s-ttl">The seam monitor</a></li>
+        <li><span class="s-num">22</span><a href="./attention-spine" class="s-ttl">The attention spine</a></li>
         <li class="s-part">Authority and governance</li>
-        <li><span class="s-num">22</span><a href="./authority" class="s-ttl">Authority</a></li>
-        <li><span class="s-num">23</span><a href="./authority-governance" class="s-ttl">Authority governance</a></li>
+        <li><span class="s-num">23</span><a href="./authority" class="s-ttl">Authority</a></li>
+        <li><span class="s-num">24</span><a href="./authority-governance" class="s-ttl">Authority governance</a></li>
         <li class="s-part">Operational utilities</li>
-        <li><span class="s-num">24</span><a href="./subscriptions" class="s-ttl">Route a verdict to a human</a></li>
-        <li><span class="s-num">25</span><a href="./outcome-delivery" class="s-ttl">Outcome delivery</a></li>
-        <li><span class="s-num">26</span><a href="./compaction" class="s-ttl">Compaction &amp; husking</a></li>
-        <li><span class="s-num">27</span><a href="./dashboard" class="s-ttl">The dashboard</a></li>
-        <li><span class="s-num">28</span><a href="./running-the-lens" class="s-ttl">Running the lens</a></li>
-        <li><span class="s-num">29</span><a href="./connecting-an-agent" class="s-ttl">Connecting an agent</a></li>
+        <li><span class="s-num">25</span><a href="./subscriptions" class="s-ttl">Route a verdict to a human</a></li>
+        <li><span class="s-num">26</span><a href="./outcome-delivery" class="s-ttl">Outcome delivery</a></li>
+        <li><span class="s-num">27</span><a href="./compaction" class="s-ttl">Compaction &amp; husking</a></li>
+        <li><span class="s-num">28</span><a href="./dashboard" class="s-ttl">The dashboard</a></li>
+        <li><span class="s-num">29</span><a href="./running-the-lens" class="s-ttl">Running the lens</a></li>
+        <li><span class="s-num">30</span><a href="./connecting-an-agent" class="s-ttl">Connecting an agent</a></li>
       </ol>
     </aside>
 
@@ -249,6 +250,7 @@
               <tr><td><code>keyId</code></td><td>Your name for the vendor key it used. Never the key.</td></tr>
               <tr><td><code>groundingCaps</code></td><td>The size limit on the context you gave it, if you cut it.</td></tr>
               <tr><td><code>failureTagsVersion</code></td><td>The version of the failure tags in the rubric, if it has them.</td></tr>
+              <tr><td><code>codeVersion</code></td><td>A version of your judge code: a hash of the files around the judge call, not a deploy commit. The client&rsquo;s <code>judgeCodeVersion</code> option sets it on every judged dimension. See <a href="./eval-trust#declare-the-judge-code-version">Eval trust</a>.</td></tr>
             </tbody>
           </table>
         </div>
@@ -279,7 +281,7 @@
         </ol>
 
         <p>
-          <code>GET /lens/events</code> returns records as they were stored. Add <code>resolveVerdicts=1</code> to see each late verdict on the answer it belongs to.
+          <code>GET /lens/events</code> returns records as they were stored. Add <code>resolveVerdicts=1</code> to see each late verdict on the answer it belongs to. Explore in the dashboard and the <code>events_search</code> tool always do. An answer whose verdict has not arrived reads &ldquo;waiting for judge&rdquo;, and &ldquo;judge didn&rsquo;t answer&rdquo; once <code>judgePendingStalenessMs</code> has passed.
         </p>
 
         <h3 id="when-the-lens-says-your-judge-may-not-be-running">When the lens says your judge may not be running</h3>
@@ -309,7 +311,7 @@
 <h2 id="why-reflection-is-gated">Why reflection is gated</h2>
 
         <div class="guide-callout">
-          <span class="callout-label">Planned. Not in 0.52.3.</span>
+          <span class="callout-label">Planned. Not in 0.52.6.</span>
           Holonograph does not certify, grant or revoke reflection yet. This section and the next three describe the design. What ships today is the gate's <code>failureAction: "retry"</code>, described in "Gate a dimension" above: it adds your fixed <code>augmentPrompt</code> and tries again, up to the cap. It works as soon as you configure it, with none of the checks below. The warning in this section applies to it now.
         </div>
 
@@ -343,7 +345,7 @@
         <h2 id="what-has-to-hold">What has to hold before a cell reflects</h2>
 
         <p>
-          <strong>Planned. Not in 0.52.3.</strong> Reflection will unlock for a <code>judge &times; rubric &times; facet &times; surface</code> cell when
+          <strong>Planned. Not in 0.52.6.</strong> Reflection will unlock for a <code>judge &times; rubric &times; facet &times; surface</code> cell when
           all of the following hold. The gate is dual: Holonograph will compute the statistical pass, then a
           human confirms. Until then this is a good list to check by hand before you turn on a retry.
         </p>
@@ -362,7 +364,7 @@
         <h2 id="what-reflection-does">What reflection does</h2>
 
         <p>
-          <strong>Planned. Not in 0.52.3.</strong> A failing response returns to the producer with the judge's grounded critique attached, and the
+          <strong>Planned. Not in 0.52.6.</strong> A failing response returns to the producer with the judge's grounded critique attached, and the
           producer retries, capped. The retry that ships today adds the fixed text you configured and does not
           pass on what the judge said. Reflection is the soft tier of the judge's authority over delivery: it
           can send the producer back, it cannot block. Blocking remains deterministic code in the gate, or
@@ -373,7 +375,7 @@
         <h2 id="revocation">Revocation</h2>
 
         <p>
-          <strong>Planned. Not in 0.52.3.</strong> The grant is revoked on any change to the identity it was computed on. A new judge model, a
+          <strong>Planned. Not in 0.52.6.</strong> The grant is revoked on any change to the identity it was computed on. A new judge model, a
           revised rubric, a changed context scope: the cell certifies again or it does not reflect. This is
           the authority machinery applied to the judge rather than to the producer, and it suspends the same
           way for the same reasons.
@@ -426,7 +428,7 @@
         </p>
 
         <p>
-          In release 0.52.3 the observing modes, the gate and its configured retry are built. Certified
+          In release 0.52.6 the observing modes, the gate and its configured retry are built. Certified
           reflection is planned.
         </p>
 
@@ -435,9 +437,9 @@
             <span class="nav-label">Previous</span>
             <span class="nav-title">Facet separability</span>
           </a>
-          <a href="./seams" class="nav-next">
+          <a href="./eval-trust" class="nav-next">
             <span class="nav-label">Next</span>
-            <span class="nav-title">Seams</span>
+            <span class="nav-title">Eval trust</span>
           </a>
         </nav>
 
