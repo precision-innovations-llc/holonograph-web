@@ -85,19 +85,21 @@
         <li><span class="s-num">16</span><a href="./rubric-coverage" class="s-ttl">Rubric coverage and de-saturation</a></li>
         <li><span class="s-num">17</span><a href="./facet-separability" class="s-ttl">Facet separability</a></li>
         <li><span class="s-num">18</span><a href="./judge-modes" class="s-ttl">Judge modes and reflection</a></li>
+        <li><span class="s-num">19</span><a href="./eval-trust" class="s-ttl">Eval trust</a></li>
         <li class="s-part">Seams and soak</li>
-        <li><span class="s-num">19</span><a href="./seams" class="s-ttl">Seams</a></li>
-        <li><span class="s-num">20</span><a href="./seam-monitor" class="s-ttl">The seam monitor</a></li>
-        <li><span class="s-num">21</span><a href="./attention-spine" class="s-ttl">The attention spine</a></li>
+        <li><span class="s-num">20</span><a href="./seams" class="s-ttl">Seams</a></li>
+        <li><span class="s-num">21</span><a href="./seam-monitor" class="s-ttl">The seam monitor</a></li>
+        <li><span class="s-num">22</span><a href="./attention-spine" class="s-ttl">The attention spine</a></li>
         <li class="s-part">Authority and governance</li>
-        <li><span class="s-num">22</span><a href="./authority" class="s-ttl">Authority</a></li>
-        <li><span class="s-num">23</span><a href="./authority-governance" class="s-ttl">Authority governance</a></li>
+        <li><span class="s-num">23</span><a href="./authority" class="s-ttl">Authority</a></li>
+        <li><span class="s-num">24</span><a href="./authority-governance" class="s-ttl">Authority governance</a></li>
         <li class="s-part">Operational utilities</li>
-        <li><span class="s-num">24</span><a href="./subscriptions" class="s-ttl">Route a verdict to a human</a></li>
-        <li><span class="s-num">25</span><a href="./outcome-delivery" class="s-ttl">Outcome delivery</a></li>
-        <li><span class="s-num">26</span><a href="./compaction" class="s-ttl">Compaction &amp; husking</a></li>
-        <li><span class="s-num">27</span><a href="./dashboard" class="s-ttl">The dashboard</a></li>
-        <li><span class="s-num">28</span><a href="./running-the-lens" class="s-ttl">Running the lens</a></li>
+        <li><span class="s-num">25</span><a href="./subscriptions" class="s-ttl">Route a verdict to a human</a></li>
+        <li><span class="s-num">26</span><a href="./outcome-delivery" class="s-ttl">Outcome delivery</a></li>
+        <li><span class="s-num">27</span><a href="./compaction" class="s-ttl">Compaction &amp; husking</a></li>
+        <li><span class="s-num">28</span><a href="./dashboard" class="s-ttl">The dashboard</a></li>
+        <li><span class="s-num">29</span><a href="./running-the-lens" class="s-ttl">Running the lens</a></li>
+        <li><span class="s-num">30</span><a href="./connecting-an-agent" class="s-ttl">Connecting an agent</a></li>
       </ol>
     </aside>
 
@@ -260,7 +262,7 @@ const answer = result.content
               <tr><td><code>toolChoice</code></td><td>object (opt)</td><td><code>{ "type": "auto" }</code>, <code>"any"</code> or <code>"none"</code>, or <code>{ "type": "tool", "name": "..." }</code>.</td></tr>
               <tr><td><code>cacheControl</code></td><td><code>"on"</code> or <code>"off"</code> (opt)</td><td>Whether to use the vendor's prompt cache for this call.</td></tr>
               <tr><td><code>vendorOptions</code></td><td>object (opt)</td><td>Options only that vendor has. Each vendor has a list of allowed keys, and any other is a <code>400</code>.</td></tr>
-              <tr><td><code>stream</code></td><td>boolean (opt)</td><td>Accepted, but streaming is planned and not in 0.52.3. The call completes and sets <code>streamingDowngraded</code>.</td></tr>
+              <tr><td><code>stream</code></td><td>boolean (opt)</td><td>Accepted, but streaming is planned and not in 0.52.6. The call completes and sets <code>streamingDowngraded</code>.</td></tr>
               <tr><td><code>correlationId</code></td><td>string (opt)</td><td>Pre-existing correlation id to bind this call to a prior evaluation.</td></tr>
             </tbody>
           </table>

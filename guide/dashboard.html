@@ -85,19 +85,21 @@
         <li><span class="s-num">16</span><a href="./rubric-coverage" class="s-ttl">Rubric coverage and de-saturation</a></li>
         <li><span class="s-num">17</span><a href="./facet-separability" class="s-ttl">Facet separability</a></li>
         <li><span class="s-num">18</span><a href="./judge-modes" class="s-ttl">Judge modes and reflection</a></li>
+        <li><span class="s-num">19</span><a href="./eval-trust" class="s-ttl">Eval trust</a></li>
         <li class="s-part">Seams and soak</li>
-        <li><span class="s-num">19</span><a href="./seams" class="s-ttl">Seams</a></li>
-        <li><span class="s-num">20</span><a href="./seam-monitor" class="s-ttl">The seam monitor</a></li>
-        <li><span class="s-num">21</span><a href="./attention-spine" class="s-ttl">The attention spine</a></li>
+        <li><span class="s-num">20</span><a href="./seams" class="s-ttl">Seams</a></li>
+        <li><span class="s-num">21</span><a href="./seam-monitor" class="s-ttl">The seam monitor</a></li>
+        <li><span class="s-num">22</span><a href="./attention-spine" class="s-ttl">The attention spine</a></li>
         <li class="s-part">Authority and governance</li>
-        <li><span class="s-num">22</span><a href="./authority" class="s-ttl">Authority</a></li>
-        <li><span class="s-num">23</span><a href="./authority-governance" class="s-ttl">Authority governance</a></li>
+        <li><span class="s-num">23</span><a href="./authority" class="s-ttl">Authority</a></li>
+        <li><span class="s-num">24</span><a href="./authority-governance" class="s-ttl">Authority governance</a></li>
         <li class="s-part">Operational utilities</li>
-        <li><span class="s-num">24</span><a href="./subscriptions" class="s-ttl">Route a verdict to a human</a></li>
-        <li><span class="s-num">25</span><a href="./outcome-delivery" class="s-ttl">Outcome delivery</a></li>
-        <li><span class="s-num">26</span><a href="./compaction" class="s-ttl">Compaction &amp; husking</a></li>
-        <li class="current"><span class="s-num">27</span><a href="./dashboard" class="s-ttl">The dashboard</a></li>
-        <li><span class="s-num">28</span><a href="./running-the-lens" class="s-ttl">Running the lens</a></li>
+        <li><span class="s-num">25</span><a href="./subscriptions" class="s-ttl">Route a verdict to a human</a></li>
+        <li><span class="s-num">26</span><a href="./outcome-delivery" class="s-ttl">Outcome delivery</a></li>
+        <li><span class="s-num">27</span><a href="./compaction" class="s-ttl">Compaction &amp; husking</a></li>
+        <li class="current"><span class="s-num">28</span><a href="./dashboard" class="s-ttl">The dashboard</a></li>
+        <li><span class="s-num">29</span><a href="./running-the-lens" class="s-ttl">Running the lens</a></li>
+        <li><span class="s-num">30</span><a href="./connecting-an-agent" class="s-ttl">Connecting an agent</a></li>
       </ol>
     </aside>
 
@@ -106,7 +108,7 @@
 
 
 
-        <p class="guide-eyebrow">Chapter 27</p>
+        <p class="guide-eyebrow">Chapter 28</p>
         <h1 class="guide-h1">The dashboard</h1>
         <p class="guide-meta"></p>
 
@@ -130,7 +132,7 @@
         </div>
 
         <p>
-          Settings holds three things: the lens endpoint, the bearer token, and whether to poll. They persist in the browser. Three URL parameters change the mode without being saved: <code>?mock=true</code> renders canned data for a demo, <code>?embed=1</code> hides the operator chrome for an iframed lens and defaults the palette to dark, and <code>?theme=light</code> or <code>dark</code> pins the palette for that load only.
+          Settings holds three things: the lens endpoint, the bearer token, and whether to poll. They persist in the browser. Under the token it shows the operator id the lens gives that token. Three URL parameters change the mode without being saved: <code>?mock=true</code> renders canned data for a demo, <code>?embed=1</code> hides the operator chrome for an iframed lens and defaults the palette to dark, and <code>?theme=light</code> or <code>dark</code> pins the palette for that load only.
         </p>
 
         <p>
@@ -160,7 +162,7 @@
             <thead><tr><th>Tab</th><th>The question</th><th>Reads</th></tr></thead>
             <tbody>
               <tr><td><strong>Act</strong></td><td>What needs attention now.</td><td><code>GET /lens/attention</code>, <code>GET /lens/attention/evidence</code>, <code>POST /lens/attention/triage</code> and <code>/batch</code>, <code>POST /lens/authority/tear/acknowledge</code></td></tr>
-              <tr><td><strong>Trust</strong></td><td>Can I believe the numbers, and where am I blind.</td><td><code>GET /lens/verdict-reliability</code>, <code>GET /lens/reach</code>, <code>GET /lens/facet-coverage</code>, <code>GET /holonograph/contract</code>, <code>GET /lens/judge-claim-coverage</code>, <code>POST /lens/co-groundedness/screen</code></td></tr>
+              <tr><td><strong>Trust</strong></td><td>Can I believe the numbers, and where am I blind.</td><td><code>GET /lens/eval-trust</code>, <code>GET /lens/verdict-reliability</code>, <code>GET /lens/reach</code>, <code>GET /lens/facet-coverage</code>, <code>GET /holonograph/contract</code>, <code>GET /lens/judge-claim-coverage</code>, <code>POST /lens/co-groundedness/screen</code></td></tr>
               <tr><td><strong>Curate</strong></td><td>What change should I propose and approve.</td><td><code>GET /holonograph/contract</code>, <code>GET /lens/facet-coverage</code>, plus the desks below</td></tr>
               <tr><td><strong>Explore</strong></td><td>What do the raw events say.</td><td><code>GET /lens/events</code>, <code>GET /lens/events/{id}</code> and its <code>/judge-verdicts</code>, <code>GET /lens/events/provenance-counts</code>, <code>GET /lens/verdict-reliability</code>, <code>GET /holonograph/contract</code>, <code>GET /lens/availability</code></td></tr>
             </tbody>
@@ -168,7 +170,7 @@
         </div>
 
         <p>
-          Trust is the standing-health counterpart to Act: the readouts you check before believing a clean verdict. Explore is the bench the other three route down into, scoped by whatever row sent you there.
+          Trust is the standing-health counterpart to Act: the readouts you check before believing a clean verdict. Its first section is <a href="./eval-trust">Eval trust</a>. Explore is the bench the other three route down into, scoped by whatever row sent you there.
         </p>
 
         <h3 id="act">Act</h3>
@@ -225,7 +227,11 @@
         </p>
 
         <p>
-          An event opens on the right with its four layers and every judgment of it, one card per judge.
+          The search box narrows the list to records that contain what you type, anywhere in them; a pasted record or call id narrows it to that record or call.
+        </p>
+
+        <p>
+          Each call shows its judge&rsquo;s verdict, also when the judge sent it as a record of its own. A call still waiting reads &ldquo;waiting for judge&rdquo;, then &ldquo;judge didn&rsquo;t answer&rdquo; once the surface&rsquo;s <code>judgePendingStalenessMs</code> has passed. A call with no judgment reads &ldquo;not judged&rdquo;, or &ldquo;call failed&rdquo;, never &ldquo;pass&rdquo;. An event opens on the right with its four layers and every judgment of it, one card per judge.
         </p>
 
         <h3 id="the-slide-overs">The slide-overs</h3>
@@ -358,7 +364,7 @@
 
   <footer class="guide-footer">
     <span>© 2026 Precision Innovations LLC</span>
-    <span>Chapter 27 · The dashboard</span>
+    <span>Chapter 28 · The dashboard</span>
     <span>Patent pending <span class="dot">·</span> <span data-guide-version></span></span>
   </footer>
 <script src="./_assets/guide-search.js"></script>

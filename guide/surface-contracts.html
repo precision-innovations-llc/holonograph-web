@@ -85,19 +85,21 @@
         <li><span class="s-num">16</span><a href="./rubric-coverage" class="s-ttl">Rubric coverage and de-saturation</a></li>
         <li><span class="s-num">17</span><a href="./facet-separability" class="s-ttl">Facet separability</a></li>
         <li><span class="s-num">18</span><a href="./judge-modes" class="s-ttl">Judge modes and reflection</a></li>
+        <li><span class="s-num">19</span><a href="./eval-trust" class="s-ttl">Eval trust</a></li>
         <li class="s-part">Seams and soak</li>
-        <li><span class="s-num">19</span><a href="./seams" class="s-ttl">Seams</a></li>
-        <li><span class="s-num">20</span><a href="./seam-monitor" class="s-ttl">The seam monitor</a></li>
-        <li><span class="s-num">21</span><a href="./attention-spine" class="s-ttl">The attention spine</a></li>
+        <li><span class="s-num">20</span><a href="./seams" class="s-ttl">Seams</a></li>
+        <li><span class="s-num">21</span><a href="./seam-monitor" class="s-ttl">The seam monitor</a></li>
+        <li><span class="s-num">22</span><a href="./attention-spine" class="s-ttl">The attention spine</a></li>
         <li class="s-part">Authority and governance</li>
-        <li><span class="s-num">22</span><a href="./authority" class="s-ttl">Authority</a></li>
-        <li><span class="s-num">23</span><a href="./authority-governance" class="s-ttl">Authority governance</a></li>
+        <li><span class="s-num">23</span><a href="./authority" class="s-ttl">Authority</a></li>
+        <li><span class="s-num">24</span><a href="./authority-governance" class="s-ttl">Authority governance</a></li>
         <li class="s-part">Operational utilities</li>
-        <li><span class="s-num">24</span><a href="./subscriptions" class="s-ttl">Route a verdict to a human</a></li>
-        <li><span class="s-num">25</span><a href="./outcome-delivery" class="s-ttl">Outcome delivery</a></li>
-        <li><span class="s-num">26</span><a href="./compaction" class="s-ttl">Compaction &amp; husking</a></li>
-        <li><span class="s-num">27</span><a href="./dashboard" class="s-ttl">The dashboard</a></li>
-        <li><span class="s-num">28</span><a href="./running-the-lens" class="s-ttl">Running the lens</a></li>
+        <li><span class="s-num">25</span><a href="./subscriptions" class="s-ttl">Route a verdict to a human</a></li>
+        <li><span class="s-num">26</span><a href="./outcome-delivery" class="s-ttl">Outcome delivery</a></li>
+        <li><span class="s-num">27</span><a href="./compaction" class="s-ttl">Compaction &amp; husking</a></li>
+        <li><span class="s-num">28</span><a href="./dashboard" class="s-ttl">The dashboard</a></li>
+        <li><span class="s-num">29</span><a href="./running-the-lens" class="s-ttl">Running the lens</a></li>
+        <li><span class="s-num">30</span><a href="./connecting-an-agent" class="s-ttl">Connecting an agent</a></li>
       </ol>
     </aside>
 
@@ -207,6 +209,7 @@ const summary = await client.contract.register({
               <tr><td><code>id</code></td><td>string (req)</td><td>The dimension identifier within this surface.</td></tr>
               <tr><td><code>description</code></td><td>string (opt)</td><td>Shown in operator interfaces.</td></tr>
               <tr><td><code>scoring</code></td><td>enum (req)</td><td><code>exact-match</code>, <code>llm-judge</code> or <code>custom</code>. Sets the score codomain, and gates which of the fields below are legal.</td></tr>
+              <tr><td><code>liveness</code></td><td>boolean (opt)</td><td><code>true</code> when the dimension only records that the call returned an answer, not a grade of it. A call whose only results are such dimensions reads &ldquo;not judged&rdquo;, or &ldquo;call failed&rdquo; if one failed, never &ldquo;pass&rdquo;. It changes no score, gate or finding.</td></tr>
               <tr><td><code>rubricRef</code></td><td>string (opt)</td><td>Path to the rubric, for <code>llm-judge</code>. When the dimension is a live gate, registration <em>resolves and reads</em> the file: an unresolvable gate rubric is rejected at <code>POST</code>, not warned about at runtime. A relative path resolves against the daemon's rubric root. A non-gated ref is left to your own eval pipeline and is not resolved.</td></tr>
               <tr><td><code>passThreshold</code></td><td>number (opt)</td><td>Where this dimension passes, on the <code>scoring</code> strategy's scale. Omit for pass/fail-only dimensions. Registration rejects an out-of-range value, which is what catches a <code>0.5</code> meant as a probability on a 0&ndash;10 judge.</td></tr>
               <tr><td><code>gatePolicy</code></td><td>object (opt)</td><td>Makes this dimension a live gate: the gateway grades the response inline in the declared <code>activeRunModes</code> and takes <code>failureAction</code>, one of <code>retry</code>, <code>flag</code> or <code>block</code>, when the score falls below the gate's own <code>passThreshold</code>. The policy must also carry the section named after that action. <code>activeRunModes</code> defaults to <code>["production"]</code> and cannot include <code>replay</code>. Absent, or <code>enabled: false</code>, leaves the dimension drift-monitoring only. See <a href="./judge-modes">Judge modes</a>.</td></tr>

@@ -7,8 +7,8 @@
 <title>The Guide Mark II · Holonograph</title>
 <meta name="description" content="The complete Holonograph guide, every chapter in a single scrolling page, in five parts. One URL for offline reading, LLM ingestion, and full-text search across the whole methodology." />
 <meta name="discloses" content="capability-only" />
-<meta name="reflects-version" content="v0.52.3" />
-<meta name="reflects-client-version" content="0.29.0" />
+<meta name="reflects-version" content="v0.52.6" />
+<meta name="reflects-client-version" content="0.32.0" />
 <meta name="status" content="live" />
 <meta name="sign-off-required" content="false" />
 <meta name="generator" content="build-guide-all.mjs" />
@@ -81,19 +81,21 @@
         <li><span class="s-num">16</span><a href="#rubric-coverage" class="s-ttl">Rubric coverage and de-saturation</a></li>
         <li><span class="s-num">17</span><a href="#facet-separability" class="s-ttl">Facet separability</a></li>
         <li><span class="s-num">18</span><a href="#judge-modes" class="s-ttl">Judge modes and reflection</a></li>
+        <li><span class="s-num">19</span><a href="#eval-trust" class="s-ttl">Eval trust</a></li>
         <li class="s-part">Seams and soak</li>
-        <li><span class="s-num">19</span><a href="#seams" class="s-ttl">Seams</a></li>
-        <li><span class="s-num">20</span><a href="#seam-monitor" class="s-ttl">The seam monitor</a></li>
-        <li><span class="s-num">21</span><a href="#attention-spine" class="s-ttl">The attention spine</a></li>
+        <li><span class="s-num">20</span><a href="#seams" class="s-ttl">Seams</a></li>
+        <li><span class="s-num">21</span><a href="#seam-monitor" class="s-ttl">The seam monitor</a></li>
+        <li><span class="s-num">22</span><a href="#attention-spine" class="s-ttl">The attention spine</a></li>
         <li class="s-part">Authority and governance</li>
-        <li><span class="s-num">22</span><a href="#authority" class="s-ttl">Authority</a></li>
-        <li><span class="s-num">23</span><a href="#authority-governance" class="s-ttl">Authority governance</a></li>
+        <li><span class="s-num">23</span><a href="#authority" class="s-ttl">Authority</a></li>
+        <li><span class="s-num">24</span><a href="#authority-governance" class="s-ttl">Authority governance</a></li>
         <li class="s-part">Operational utilities</li>
-        <li><span class="s-num">24</span><a href="#subscriptions" class="s-ttl">Route a verdict to a human</a></li>
-        <li><span class="s-num">25</span><a href="#outcome-delivery" class="s-ttl">Outcome delivery</a></li>
-        <li><span class="s-num">26</span><a href="#compaction" class="s-ttl">Compaction & husking</a></li>
-        <li><span class="s-num">27</span><a href="#dashboard" class="s-ttl">The dashboard</a></li>
-        <li><span class="s-num">28</span><a href="#running-the-lens" class="s-ttl">Running the lens</a></li>
+        <li><span class="s-num">25</span><a href="#subscriptions" class="s-ttl">Route a verdict to a human</a></li>
+        <li><span class="s-num">26</span><a href="#outcome-delivery" class="s-ttl">Outcome delivery</a></li>
+        <li><span class="s-num">27</span><a href="#compaction" class="s-ttl">Compaction & husking</a></li>
+        <li><span class="s-num">28</span><a href="#dashboard" class="s-ttl">The dashboard</a></li>
+        <li><span class="s-num">29</span><a href="#running-the-lens" class="s-ttl">Running the lens</a></li>
+        <li><span class="s-num">30</span><a href="#connecting-an-agent" class="s-ttl">Connecting an agent</a></li>
       </ol>
     </aside>
 
@@ -102,7 +104,7 @@
 
         <p class="guide-eyebrow">The Guide · one-page view</p>
         <h1 class="guide-h1">The Guide Mark II</h1>
-        <p class="guide-meta">Reflects Holonograph v0.52.3 <span class="dot">·</span> <code>@holonograph/client</code> 0.29.0 <span class="dot">·</span> all 28 chapters in 6 parts, one URL</p>
+        <p class="guide-meta">Reflects Holonograph v0.52.6 <span class="dot">·</span> <code>@holonograph/client</code> 0.32.0 <span class="dot">·</span> all 30 chapters in 6 parts, one URL</p>
 
         <p class="guide-lede">
           This page is the entire Holonograph guide in a single scrolling document. Every chapter that lives at its own permalink is included here in full, in reading order, without the per-page prev/next chrome. Use the sidebar to jump to a chapter, or read straight through.
@@ -344,6 +346,7 @@ const summary = await client.contract.register({
               <tr><td><code>id</code></td><td>string (req)</td><td>The dimension identifier within this surface.</td></tr>
               <tr><td><code>description</code></td><td>string (opt)</td><td>Shown in operator interfaces.</td></tr>
               <tr><td><code>scoring</code></td><td>enum (req)</td><td><code>exact-match</code>, <code>llm-judge</code> or <code>custom</code>. Sets the score codomain, and gates which of the fields below are legal.</td></tr>
+              <tr><td><code>liveness</code></td><td>boolean (opt)</td><td><code>true</code> when the dimension only records that the call returned an answer, not a grade of it. A call whose only results are such dimensions reads &ldquo;not judged&rdquo;, or &ldquo;call failed&rdquo; if one failed, never &ldquo;pass&rdquo;. It changes no score, gate or finding.</td></tr>
               <tr><td><code>rubricRef</code></td><td>string (opt)</td><td>Path to the rubric, for <code>llm-judge</code>. When the dimension is a live gate, registration <em>resolves and reads</em> the file: an unresolvable gate rubric is rejected at <code>POST</code>, not warned about at runtime. A relative path resolves against the daemon's rubric root. A non-gated ref is left to your own eval pipeline and is not resolved.</td></tr>
               <tr><td><code>passThreshold</code></td><td>number (opt)</td><td>Where this dimension passes, on the <code>scoring</code> strategy's scale. Omit for pass/fail-only dimensions. Registration rejects an out-of-range value, which is what catches a <code>0.5</code> meant as a probability on a 0&ndash;10 judge.</td></tr>
               <tr><td><code>gatePolicy</code></td><td>object (opt)</td><td>Makes this dimension a live gate: the gateway grades the response inline in the declared <code>activeRunModes</code> and takes <code>failureAction</code>, one of <code>retry</code>, <code>flag</code> or <code>block</code>, when the score falls below the gate's own <code>passThreshold</code>. The policy must also carry the section named after that action. <code>activeRunModes</code> defaults to <code>["production"]</code> and cannot include <code>replay</code>. Absent, or <code>enabled: false</code>, leaves the dimension drift-monitoring only. See <a href="./judge-modes">Judge modes</a>.</td></tr>
@@ -1126,12 +1129,13 @@ const client = new HolonographClient({
             <thead><tr><th>Option</th><th>Shape</th><th>Notes</th></tr></thead>
             <tbody>
               <tr><td><code>endpoint</code></td><td>string</td><td>URL where your running Holonograph lens is reachable. The server listens on port 8787 unless <code>APERTURE_PORT</code> says otherwise.</td></tr>
-              <tr><td><code>token</code></td><td>string (opt)</td><td>Bearer token, when the lens requires one. Give an agent its own limited token: it can make calls, report outcomes and read the contract, and nothing else, so <code>contract.register</code> and reading events answer <code>403</code>. See <a href="./running-the-lens">Running the lens</a>.</td></tr>
+              <tr><td><code>token</code></td><td>string (opt)</td><td>Bearer token, when the lens requires one. Give an agent its own limited token: it can make calls, report outcomes and read the contract, and nothing else, so <code>contract.register</code> and reading events answer <code>403</code>. A reader token does the reverse: it reads and records reviews, and cannot make calls. See <a href="./running-the-lens">Running the lens</a>.</td></tr>
               <tr><td><code>runMode</code></td><td>enum (opt)</td><td>One of the canonical modes (<code>production</code>, <code>test</code>, <code>eval</code>, <code>replay</code>, <code>local_dev</code>). Sent as <code>x-holonograph-run-mode</code> on every request. Can be resolved per-call at request time; see <a href="./run-modes">Run modes</a>.</td></tr>
               <tr><td><code>lensVersion</code></td><td>string</td><td>Identifier of the lens configuration this client should call under. Pinned into every evaluation event this client produces. Use the <code>versionId</code> from <code>GET /holonograph/contract</code>. Do not make one up: the lens accepts it, and your records then belong to a version that does not exist.</td></tr>
               <tr><td><code>substrate</code></td><td>object</td><td>The <code>SubstrateSnapshot</code> attached to every event. The fields are below.</td></tr>
               <tr><td><code>emit</code></td><td>object (opt)</td><td>Delivery mode + buffering configuration for evaluation events. Four modes (<code>sync</code>, <code>buffered</code>, <code>otlp</code>, <code>dual</code>) trade caller latency against throughput and export path. Defaults to <code>{ mode: "sync" }</code>. See <a href="#delivery-modes">Delivery modes</a> below.</td></tr>
               <tr><td><code>captureRawRequest</code></td><td>boolean (opt)</td><td>Store the request, which is your prompt, with each record. Default <code>false</code>, so prompts are not kept. Fixtures made from a record, live multiplex runs and the reads that compare a judge with its prompt all need it.</td></tr>
+              <tr><td><code>judgeCodeVersion</code></td><td>string (opt)</td><td>A version of your judge code, stamped on every dimension that carries a <code>judge</code> identity. Use a hash of the judge code files, not a deploy commit. See <a href="./eval-trust#declare-the-judge-code-version">Eval trust</a>.</td></tr>
               <tr><td><code>onUnknownColumn</code></td><td>enum (opt)</td><td>What to do with a column the contract does not declare: <code>warn</code> (default, still sent), <code>throw</code>, or <code>ignore</code>.</td></tr>
               <tr><td><code>captureCallSite</code></td><td>boolean (opt)</td><td>Record which line of your code made each call. Default <code>true</code>. Set <code>false</code> to keep source paths out of the record.</td></tr>
               <tr><td><code>callSiteSkipFrames</code></td><td>number (opt)</td><td>How many wrapper functions to skip when finding that line. Default 0.</td></tr>
@@ -1142,10 +1146,6 @@ const client = new HolonographClient({
             </tbody>
           </table>
         </div>
-
-        <p>
-          The two timeouts and <code>onCoverageDivergence</code> work in client 0.29.1, but its types do not list them yet.
-        </p>
 
         <h5 id="the-substrate-object">The <code>substrate</code> object</h5>
 
@@ -1509,7 +1509,7 @@ const eventId = await handle.reportOutcome({
 
         <div class="guide-callout">
           <span class="callout-label">What this read gives you</span>
-          The reliability corpus also lists an entry named <code>saturating-anchor-regime</code>. In 0.52.3 this read never fills it in, so it always says <code>not-applicable</code>. Do not take that as a clean result; use the audit above.
+          The reliability corpus also lists an entry named <code>saturating-anchor-regime</code>. In 0.52.6 this read never fills it in, so it always says <code>not-applicable</code>. Do not take that as a clean result; use the audit above.
         </div>
 
         <h5 id="multiplex-grade-the-observers">Multiplex: grade the observers</h5>
@@ -1658,10 +1658,31 @@ watcher.stop();</code></pre>
 
         <p>Prefer <code>messages.create</code> for anything user-facing. <code>callDirectly</code> is for the cases above, not the everyday path.</p>
 
+        <h4 id="findings-eval-trust-and-reviews">Findings, eval trust and reviews</h4>
+
+        <p>
+          Reads for the operator&rsquo;s token or a reader token. The agent&rsquo;s token gets <code>403</code>.
+        </p>
+
+        <div class="guide-table-wrap">
+          <table class="guide-table">
+            <thead><tr><th>Method</th><th>Returns</th><th>Chapter</th></tr></thead>
+            <tbody>
+              <tr><td><code>attention(query?)</code></td><td>The findings, ranked by severity, a page at a time. Pass <code>nextCursor</code> back as <code>cursor</code>.</td><td><a href="./attention-spine#read-the-queue">The attention spine</a></td></tr>
+              <tr><td><code>evalTrust({ surfaceId })</code></td><td>The eval trust readout for one surface.</td><td rowspan="6"><a href="./eval-trust">Eval trust</a></td></tr>
+              <tr><td><code>judgeRescore.proposal(query)</code></td><td>Which production judgments to score again, and what it will cost.</td></tr>
+              <tr><td><code>judgeRescore.repeatability(query?)</code></td><td>How often the judge&rsquo;s verdict flipped on a re-score.</td></tr>
+              <tr><td><code>reviews.sample(query)</code></td><td>Which judgments to review.</td></tr>
+              <tr><td><code>reviews.record(review)</code></td><td>Records a reviewer&rsquo;s pass or fail.</td></tr>
+              <tr><td><code>operator()</code></td><td>The operator id your token stands for: <code>{ operatorId, verified }</code>.</td></tr>
+            </tbody>
+          </table>
+        </div>
+
         <h4 id="reads-the-client-does-not-wrap">Reads the client does not wrap</h4>
 
         <p>
-          The reads an integration reaches for that have no client method. Call them over HTTP at the paths below. An agent's own token opens only health, version, release, license and <code>POST /lens/availability/mark</code>; the rest need the operator's.
+          The reads an integration reaches for that have no client method. Call them over HTTP at the paths below. An agent&rsquo;s own token opens only health, version, release, license, the contract and <code>POST /lens/availability/mark</code>; the rest need the operator&rsquo;s token or a reader token. A reader token reads events only where the deployment allows it. For an AI agent rather than code, the lens serves its reads as MCP tools: see <a href="./connecting-an-agent">Connecting an agent</a>.
         </p>
 
         <div class="guide-table-wrap">
@@ -1814,7 +1835,7 @@ try {
               <tr><td colspan="3"><strong>Catch-all</strong></td></tr>
               <tr><td><code>internal</code></td><td>500</td><td>An uncaught exception. Report it.</td></tr>
 
-              <tr><td colspan="3"><strong>Defined, but not returned in 0.52.3</strong></td></tr>
+              <tr><td colspan="3"><strong>Defined, but not returned in 0.52.6</strong></td></tr>
               <tr><td><code>unauthenticated</code>, <code>missing_runmode</code></td><td>401, 400</td><td>These two refusals arrive with their status and no <code>code</code>. See above.</td></tr>
               <tr><td><code>gate_blocked</code></td><td>200</td><td>A block is a normal <code>200</code> with <code>substituted: true</code> and the block in <code>gateOutcome.action</code>. See <a href="./judge-modes">Judge modes</a>.</td></tr>
               <tr><td><code>streaming_not_yet_implemented</code></td><td>501</td><td>A streaming request completes normally and sets <code>streamingDowngraded</code>.</td></tr>
@@ -1993,7 +2014,7 @@ const answer = result.content
               <tr><td><code>toolChoice</code></td><td>object (opt)</td><td><code>{ "type": "auto" }</code>, <code>"any"</code> or <code>"none"</code>, or <code>{ "type": "tool", "name": "..." }</code>.</td></tr>
               <tr><td><code>cacheControl</code></td><td><code>"on"</code> or <code>"off"</code> (opt)</td><td>Whether to use the vendor's prompt cache for this call.</td></tr>
               <tr><td><code>vendorOptions</code></td><td>object (opt)</td><td>Options only that vendor has. Each vendor has a list of allowed keys, and any other is a <code>400</code>.</td></tr>
-              <tr><td><code>stream</code></td><td>boolean (opt)</td><td>Accepted, but streaming is planned and not in 0.52.3. The call completes and sets <code>streamingDowngraded</code>.</td></tr>
+              <tr><td><code>stream</code></td><td>boolean (opt)</td><td>Accepted, but streaming is planned and not in 0.52.6. The call completes and sets <code>streamingDowngraded</code>.</td></tr>
               <tr><td><code>correlationId</code></td><td>string (opt)</td><td>Pre-existing correlation id to bind this call to a prior evaluation.</td></tr>
             </tbody>
           </table>
@@ -4914,6 +4935,7 @@ Content-Type: application/json
               <tr><td><code>keyId</code></td><td>Your name for the vendor key it used. Never the key.</td></tr>
               <tr><td><code>groundingCaps</code></td><td>The size limit on the context you gave it, if you cut it.</td></tr>
               <tr><td><code>failureTagsVersion</code></td><td>The version of the failure tags in the rubric, if it has them.</td></tr>
+              <tr><td><code>codeVersion</code></td><td>A version of your judge code: a hash of the files around the judge call, not a deploy commit. The client&rsquo;s <code>judgeCodeVersion</code> option sets it on every judged dimension. See <a href="./eval-trust#declare-the-judge-code-version">Eval trust</a>.</td></tr>
             </tbody>
           </table>
         </div>
@@ -4944,7 +4966,7 @@ Content-Type: application/json
         </ol>
 
         <p>
-          <code>GET /lens/events</code> returns records as they were stored. Add <code>resolveVerdicts=1</code> to see each late verdict on the answer it belongs to.
+          <code>GET /lens/events</code> returns records as they were stored. Add <code>resolveVerdicts=1</code> to see each late verdict on the answer it belongs to. Explore in the dashboard and the <code>events_search</code> tool always do. An answer whose verdict has not arrived reads &ldquo;waiting for judge&rdquo;, and &ldquo;judge didn&rsquo;t answer&rdquo; once <code>judgePendingStalenessMs</code> has passed.
         </p>
 
         <h5 id="when-the-lens-says-your-judge-may-not-be-running">When the lens says your judge may not be running</h5>
@@ -4974,7 +4996,7 @@ Content-Type: application/json
 <h4 id="why-reflection-is-gated">Why reflection is gated</h4>
 
         <div class="guide-callout">
-          <span class="callout-label">Planned. Not in 0.52.3.</span>
+          <span class="callout-label">Planned. Not in 0.52.6.</span>
           Holonograph does not certify, grant or revoke reflection yet. This section and the next three describe the design. What ships today is the gate's <code>failureAction: "retry"</code>, described in "Gate a dimension" above: it adds your fixed <code>augmentPrompt</code> and tries again, up to the cap. It works as soon as you configure it, with none of the checks below. The warning in this section applies to it now.
         </div>
 
@@ -5008,7 +5030,7 @@ Content-Type: application/json
         <h4 id="what-has-to-hold">What has to hold before a cell reflects</h4>
 
         <p>
-          <strong>Planned. Not in 0.52.3.</strong> Reflection will unlock for a <code>judge &times; rubric &times; facet &times; surface</code> cell when
+          <strong>Planned. Not in 0.52.6.</strong> Reflection will unlock for a <code>judge &times; rubric &times; facet &times; surface</code> cell when
           all of the following hold. The gate is dual: Holonograph will compute the statistical pass, then a
           human confirms. Until then this is a good list to check by hand before you turn on a retry.
         </p>
@@ -5027,7 +5049,7 @@ Content-Type: application/json
         <h4 id="what-reflection-does">What reflection does</h4>
 
         <p>
-          <strong>Planned. Not in 0.52.3.</strong> A failing response returns to the producer with the judge's grounded critique attached, and the
+          <strong>Planned. Not in 0.52.6.</strong> A failing response returns to the producer with the judge's grounded critique attached, and the
           producer retries, capped. The retry that ships today adds the fixed text you configured and does not
           pass on what the judge said. Reflection is the soft tier of the judge's authority over delivery: it
           can send the producer back, it cannot block. Blocking remains deterministic code in the gate, or
@@ -5038,7 +5060,7 @@ Content-Type: application/json
         <h4 id="revocation">Revocation</h4>
 
         <p>
-          <strong>Planned. Not in 0.52.3.</strong> The grant is revoked on any change to the identity it was computed on. A new judge model, a
+          <strong>Planned. Not in 0.52.6.</strong> The grant is revoked on any change to the identity it was computed on. A new judge model, a
           revised rubric, a changed context scope: the cell certifies again or it does not reflect. This is
           the authority machinery applied to the judge rather than to the producer, and it suspends the same
           way for the same reasons.
@@ -5091,8 +5113,245 @@ Content-Type: application/json
         </p>
 
         <p>
-          In release 0.52.3 the observing modes, the gate and its configured retry are built. Certified
+          In release 0.52.6 the observing modes, the gate and its configured retry are built. Certified
           reflection is planned.
+        </p>
+        </section>
+
+
+        <section id="eval-trust" class="guide-chapter-block" aria-label="Chapter 19">
+<p class="guide-eyebrow">Chapter 19</p>
+        <h3 class="guide-h1">Eval trust</h3>
+        <p class="guide-meta"></p>
+        <p class="guide-lede">
+          How much of a judged score is noise, whether the judge can be trusted, and who moved the score last. The lens reads it from your production judgments, the re-scores you send and the reviews you record, one judged dimension at a time.
+        </p>
+
+        <h4 id="what-it-is">What it is</h4>
+
+        <p>
+          A judged score moves for four reasons: your agent, the model the vendor serves, the judge, and chance. The eval trust readout takes each judged dimension of a surface and puts the four side by side.
+        </p>
+
+        <div class="guide-table-wrap">
+          <table class="guide-table">
+            <thead><tr><th>Part</th><th>What it tells you</th><th>Where it comes from</th></tr></thead>
+            <tbody>
+              <tr><td><strong>Run it again</strong></td><td>How far the score moves when the same input comes back, and how much of the score&rsquo;s spread that accounts for.</td><td>Inputs that recurred in production. A fixture replay adds its own floor, when you ran one.</td></tr>
+              <tr><td><strong>The judge</strong></td><td>How often the judge changes its verdict when it scores the same output again, and how far its score moves.</td><td>Re-scores you send.</td></tr>
+              <tr><td><strong>Reviewers</strong></td><td>How often a reviewer agrees with the judge. Of the judge&rsquo;s fails, the share a reviewer passed; of its passes, the share a reviewer failed. How often two reviews of one item agree.</td><td>Reviews you record.</td></tr>
+              <tr><td><strong>Since the last change</strong></td><td>A daily band around the stable stretch, the latest shift in pass rate, and who controls each change that lines up with it: you, the vendor, or the judge.</td><td>Production judgments and the drift report.</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <p>
+          Each judge identity is measured on its own. A new judge model, rubric, scope or judge code starts a new measurement, and one taken under an earlier judge reads as stale. What has not been measured comes back tagged, never as zero.
+        </p>
+
+        <h4 id="why-it-matters">Why it matters</h4>
+
+        <p>
+          A drop in pass rate reads as a regression in your agent. It can as easily be a judge that flips on the same answer, a model the vendor swapped behind the same name, or a day with few calls. Before you act on a shift, the readout says how much of it is noise and which change lines up with it.
+        </p>
+
+        <p>
+          The judge gets the same scrutiny as the agent. A judge that changes its mind on one answer in five, or that reviewers overrule on a fifth of its fails, is a finding about the judge. Fixing the agent would not move it.
+        </p>
+
+        <h4 id="how-to-use-it">How to use it</h4>
+
+        <h5 id="read-the-readout">Read the readout</h5>
+
+        <p>
+          In the dashboard, open <strong>Trust</strong> and pick a surface in the <strong>Eval trust</strong> section. From code:
+        </p>
+
+        <pre><code>const trust = await client.evalTrust({ surfaceId: 'support.reply' });
+// GET /lens/eval-trust?surfaceId=support.reply</code></pre>
+
+        <p>
+          Pass <code>since</code> and <code>until</code> to read a window other than the default. The readout needs the operator&rsquo;s token or a reader token; the agent&rsquo;s token gets <code>403</code>.
+        </p>
+
+        <h5 id="declare-the-judge-code-version">Declare the judge code version</h5>
+
+        <p>
+          When your agent runs its own judge, a change to the code around the judge&rsquo;s model call can move scores as much as a new model: how it builds the judge&rsquo;s input, parses the reply, applies pass rules. Tell the lens which judge code produced each score:
+        </p>
+
+        <pre><code>const client = new HolonographClient({ /* ... */ judgeCodeVersion: 'judge-code-3f9a1c' });</code></pre>
+
+        <p>
+          The client stamps it on every dimension that carries a <code>judge</code> identity; a value you set on a dimension wins. Use a hash of the judge code files, not the deploy&rsquo;s commit: that changes on every deploy, and would mark every judge measurement stale. Set it before you re-score or review. A re-score under new code of a judgment made without it is counted as an identity mismatch, not a flip.
+        </p>
+
+        <h5 id="measure-the-judge">Measure the judge: re-scores</h5>
+
+        <p>
+          Score some production judgments again with the same judge, and the lens reports how often the verdict flips. Ask the lens which ones first. The proposal favours judgments near the pass mark, where a flip changes the outcome, and says what the run will cost before you make any call:
+        </p>
+
+        <pre><code>const proposal = await client.judgeRescore.proposal({
+  surfaceId: 'support.reply.judge', // the judge surface
+  dimensionId: 'accuracy',
+});
+// proposal.items: the judgments to score again
+// proposal.costEstimate: judge calls, projected tokens, and USD when every model is priced</code></pre>
+
+        <p>
+          Run your judge again on each item&rsquo;s stored output, once per entry in <code>item.correlationIds</code>. Send each new score as you send any judge verdict, from a client constructed with <code>runMode: 'replay'</code> and <code>substrate.provenance: 'replay'</code>, with <code>cohortTags: item.cohortTags</code> and that correlation id. Sent that way, a re-score never changes a production result. Then read the result:
+        </p>
+
+        <pre><code>const repeatability = await client.judgeRescore.repeatability({ surfaceId: 'support.reply.judge' });</code></pre>
+
+        <p>
+          The same seed and the same judgments give the same proposal, so a run can be repeated or split across days.
+        </p>
+
+        <h5 id="check-the-judge-against-a-person">Check the judge against a person: reviews</h5>
+
+        <p>
+          A reviewer records a pass or fail on a judged dimension, and the lens reports how often the reviewer agrees with the judge. The reviewer can be a person, or a model in a rater role. Ask the lens which judgments to review. It proposes disputed items first, then judge fails, then some judge passes, and marks a few for a second, replicate review:
+        </p>
+
+        <pre><code>const sample = await client.reviews.sample({ surfaceId: 'support.reply', dimensionId: 'accuracy' });
+
+for (const item of sample.items) {
+  await client.reviews.record({
+    subjectEventId: item.subjectEventId,
+    judgeEventId: item.judgeEventId,
+    dimensionId: item.dimensionId,
+    verdict: 'fail', // the reviewer's own call: 'pass' or 'fail'
+    reviewerId: 'reviewer-2',
+    selectedBy: 'review-sample',
+    sampleId: sample.sampleId,
+    reviewId: `reviewer-2:${item.subjectEventId}`, // optional; makes a resend a no-op
+  });
+}</code></pre>
+
+        <p>
+          Only reviews of a proposed sample count toward agreement, and only under the judge in production now. A review you record for another reason is kept and counted as left out. Send <code>replicateOf</code>, the first review&rsquo;s event id, for an item&rsquo;s second review. If a reviewer reviews an item again, the newer review replaces the earlier one in the agreement, and the earlier one is counted as superseded.
+        </p>
+
+        <div class="guide-callout">
+          <span class="callout-label">A review is not a lesson</span>
+          <p>
+            A review is a record of its own. It carries a verdict and an optional short reason code from your own list, never a corrected answer or free text, and it changes no production result.
+          </p>
+        </div>
+
+        <h5 id="your-operator-id">Your operator id</h5>
+
+        <p>
+          <code>reviewerId</code> is a label you choose for who judged the item: a short code of letters, digits and <code>_ . : + -</code>, at most 64 characters, never a name or an email address. Your <strong>operator id</strong> comes from your token. Whoever runs the lens can give each operator a token of their own in an identity map, and every review is then recorded under the operator id the map gives that token. To see yours:
+        </p>
+
+        <pre><code>const { operatorId, verified } = await client.operator();
+// { operatorId: 'reviewer-team', verified: true }, or { operatorId: null, verified: false }
+// when no identity map names the token.</code></pre>
+
+        <p>
+          The same answer is at <code>GET /lens/operator</code>, and the dashboard shows it in <strong>Settings</strong> under the token. A lens built with operator authorization refuses a review from a token that no identity map names (<code>403</code>). A reader token can record reviews too: see <a href="./connecting-an-agent">Connecting an agent</a>.
+        </p>
+
+        <h4 id="reading-the-output">Reading the output</h4>
+
+        <p>
+          <code>GET /lens/eval-trust</code> returns one row per judged dimension of the surface:
+        </p>
+
+        <div class="guide-table-wrap">
+          <table class="guide-table">
+            <thead><tr><th>Field</th><th>What it holds</th></tr></thead>
+            <tbody>
+              <tr><td><code>passThreshold</code></td><td>The pass mark from the contract, or null when it declares none.</td></tr>
+              <tr><td><code>scores</code></td><td>Scored judgments in the window, their mean and spread. Null for a pass/fail dimension.</td></tr>
+              <tr><td><code>verdicts</code></td><td>Judgments with a verdict, and their pass rate.</td></tr>
+              <tr><td><code>repeatNoise</code></td><td>Recurring inputs, their judgments, how far the score moves between them, and the share of the total spread that is. Null when no input recurred.</td></tr>
+              <tr><td><code>replayFloor</code></td><td>The latest fixture-replay floor and whether it was measured under the judge in use now. See <a href="./variance-isolation">Variance isolation</a>.</td></tr>
+              <tr><td><code>judges</code></td><td>One entry per judge: its identity, its <code>repeatability</code> from re-scores (flip rate, how far the score moves, freshness), and its <code>reviews</code> (agreement, false fails, false passes, reviewer consistency, and each disagreement).</td></tr>
+              <tr><td><code>change</code></td><td>Whether the band is on score or pass rate, when the stable stretch began, its level, the daily band (each day&rsquo;s value and whether it fell outside), and <code>lastChange</code>: when, the pass rate before and after, and <code>movedBy</code>.</td></tr>
+              <tr><td><code>movedBy</code></td><td>Each change that lines up with the shift: <code>who</code> controls it (<code>you</code>, <code>vendor</code>, <code>judge</code> or <code>unattributed</code>), the column, its old and new value, and how sure the lens is.</td></tr>
+              <tr><td><code>tags</code></td><td>What the readout does not know, or what needs a look. Below.</td></tr>
+              <tr><td><code>reviewsExcluded</code></td><td>Reviews left out of every judge&rsquo;s agreement: <code>other</code> (not from a sample), <code>noJudgeLink</code> (no judge verdict found), <code>otherJudge</code> (a judge not in production now).</td></tr>
+              <tr><td><code>identityCoverage</code></td><td>Judgments, and how many carried a judge identity and a judge code version.</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div class="guide-table-wrap">
+          <table class="guide-table">
+            <thead><tr><th>Tag</th><th>Means</th></tr></thead>
+            <tbody>
+              <tr><td><code>judge-identity-missing</code></td><td>Some scored judgments carry no judge identity.</td></tr>
+              <tr><td><code>judge-code-version-not-declared</code></td><td>Judgments carry an identity but no judge code version.</td></tr>
+              <tr><td><code>no-rescores</code></td><td>The judge has never been re-scored.</td></tr>
+              <tr><td><code>judge-floor-stale</code></td><td>The judge in production is not the one re-scored.</td></tr>
+              <tr><td><code>no-repeated-inputs</code></td><td>No input recurred, so repeat noise is not measured.</td></tr>
+              <tr><td><code>no-replay-floor</code>, <code>replay-floor-stale</code></td><td>No fixture-replay floor, or one measured under another judge.</td></tr>
+              <tr><td><code>no-pass-threshold</code></td><td>The contract declares no pass mark, so a flip cannot be read against an outcome.</td></tr>
+              <tr><td><code>change-untestable</code></td><td>No two neighbouring days had enough judgments to test for a change.</td></tr>
+              <tr><td><code>outside-band</code></td><td>The latest day is outside the band.</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <p>
+          A judge&rsquo;s review agreement carries its own tags: <code>no-reviews</code>, <code>reviewer-consistency-unmeasured</code> (no replicate reviews), and <code>reviews-cover-fails-only</code> or <code>reviews-cover-passes-only</code>, when false passes or false fails cannot be read yet.
+        </p>
+
+        <p>
+          <code>GET /lens/judge-repeatability</code> returns one row per judge surface, dimension and judge identity with usable re-scores: originals and re-scores, how far the score moved, the flip rate near the pass mark and across the rest, whether the judge in production now is the one measured, and the re-scores it could not use, by reason. With none, <code>empty</code> says why (<code>no-rescores</code>).
+        </p>
+
+        <h4 id="reference">Reference</h4>
+
+        <h5 id="endpoints">Endpoints</h5>
+
+        <div class="guide-table-wrap">
+          <table class="guide-table">
+            <thead><tr><th>Method &amp; path</th><th>Client</th><th>Parameters</th></tr></thead>
+            <tbody>
+              <tr><td><code>GET /lens/eval-trust</code></td><td><code>evalTrust</code></td><td><code>surfaceId</code>; <code>since</code>, <code>until</code></td></tr>
+              <tr><td><code>GET /lens/judge-rescore/proposal</code></td><td><code>judgeRescore.proposal</code></td><td><code>surfaceId</code> (the judge surface), <code>dimensionId</code>; <code>n</code> judgments (default 40), <code>k</code> re-scores each (default 2), <code>seed</code>, <code>band</code> around the pass mark (default 1), <code>passThreshold</code> (else the contract&rsquo;s), <code>since</code>, <code>until</code></td></tr>
+              <tr><td><code>GET /lens/judge-repeatability</code></td><td><code>judgeRescore.repeatability</code></td><td><code>surfaceId</code>, <code>dimensionId</code>, <code>since</code>, <code>until</code>, all optional</td></tr>
+              <tr><td><code>GET /lens/reviews/sample</code></td><td><code>reviews.sample</code></td><td><code>surfaceId</code>, <code>dimensionId</code>; <code>n</code> items (default 40), <code>replicates</code> (default 20), <code>seed</code>, <code>since</code>, <code>until</code></td></tr>
+              <tr><td><code>POST /lens/reviews</code></td><td><code>reviews.record</code></td><td>The review, below. <code>201</code> when recorded; <code>200</code> with the first review when the <code>reviewId</code> was already recorded</td></tr>
+              <tr><td><code>GET /lens/operator</code></td><td><code>operator</code></td><td>None</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <p>
+          Every one takes the operator&rsquo;s token or a reader token. The agent&rsquo;s token gets <code>403</code>. Over MCP they are the tools <code>eval_trust</code>, <code>judge_rescore_proposal</code>, <code>judge_repeatability</code>, <code>review_sample</code> and <code>review_record</code>.
+        </p>
+
+        <h5 id="the-review">The review</h5>
+
+        <div class="guide-table-wrap">
+          <table class="guide-table">
+            <thead><tr><th>Field</th><th>Shape</th><th>Notes</th></tr></thead>
+            <tbody>
+              <tr><td><code>subjectEventId</code></td><td>string</td><td>The judged call. An unknown id is <code>404</code>.</td></tr>
+              <tr><td><code>judgeEventId</code></td><td>string (opt)</td><td>The judge verdict reviewed, when the judge sent it as a record of its own. It must have judged this call on <code>dimensionId</code>, or the review is refused (<code>400</code>). Leave it out when the score is on the call itself.</td></tr>
+              <tr><td><code>dimensionId</code></td><td>string</td><td>The dimension reviewed.</td></tr>
+              <tr><td><code>verdict</code></td><td><code>pass</code> or <code>fail</code></td><td>The reviewer&rsquo;s own call.</td></tr>
+              <tr><td><code>reviewerId</code></td><td>label</td><td>Who judged the item. Letters, digits and <code>_ . : + -</code>, at most 64.</td></tr>
+              <tr><td><code>selectedBy</code></td><td><code>review-sample</code> or <code>other</code></td><td>Only <code>review-sample</code> counts toward agreement.</td></tr>
+              <tr><td><code>sampleId</code></td><td>label</td><td>Required with <code>review-sample</code>, refused otherwise.</td></tr>
+              <tr><td><code>replicateOf</code></td><td>string (opt)</td><td>The first review&rsquo;s event id, for a second review of the item.</td></tr>
+              <tr><td><code>reasonCode</code></td><td>label (opt)</td><td>A short code from your own list.</td></tr>
+              <tr><td><code>reviewedAt</code></td><td>instant (opt)</td><td>When the reviewer decided. Defaults to the time of the post.</td></tr>
+              <tr><td><code>reviewId</code></td><td>label (opt)</td><td>Your id for the review. A resend with the same id is a no-op. Without it, a retry records a second review.</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h5 id="what-is-stored">What is stored</h5>
+
+        <p>
+          A review is stored as an <code>analysis.review-outcome</code> record under your operator id. It is not an event of your agent, so no production read counts it. A re-score is a <code>replay</code> judge event tagged <code>judge.rescore-of=&lt;original judge event&gt;</code>, which production results leave out. The readout itself is worked out again on every read and is never stored.
         </p>
         </section>
 
@@ -5102,8 +5361,8 @@ Content-Type: application/json
           <h2 class="guide-part-t">Seams and soak</h2>
         </div>
 
-        <section id="seams" class="guide-chapter-block" aria-label="Chapter 19">
-<p class="guide-eyebrow">Chapter 19</p>
+        <section id="seams" class="guide-chapter-block" aria-label="Chapter 20">
+<p class="guide-eyebrow">Chapter 20</p>
         <h3 class="guide-h1">Seams</h3>
         <p class="guide-meta"></p>
 
@@ -5246,8 +5505,8 @@ if (action === 'page') pageOnCall();  // dispatch on I1 reaches authority</pre>
         </section>
 
 
-        <section id="seam-monitor" class="guide-chapter-block" aria-label="Chapter 20">
-<p class="guide-eyebrow">Chapter 20</p>
+        <section id="seam-monitor" class="guide-chapter-block" aria-label="Chapter 21">
+<p class="guide-eyebrow">Chapter 21</p>
         <h3 class="guide-h1">The seam monitor</h3>
         <p class="guide-meta"></p>
 
@@ -5588,8 +5847,8 @@ Content-Type: application/json
         </section>
 
 
-        <section id="attention-spine" class="guide-chapter-block" aria-label="Chapter 21">
-<p class="guide-eyebrow">Chapter 21</p>
+        <section id="attention-spine" class="guide-chapter-block" aria-label="Chapter 22">
+<p class="guide-eyebrow">Chapter 22</p>
         <h3 class="guide-h1">The attention spine</h3>
         <p class="guide-meta"></p>
 
@@ -5733,6 +5992,10 @@ Content-Type: application/json
 Authorization: Bearer &lt;token&gt;
 x-holonograph-run-mode: production</code></pre>
 
+        <p>
+          From code, <code>client.attention({ state: 'untriaged' })</code> takes the same parameters and returns the same page; pass its <code>nextCursor</code> back as <code>cursor</code> for the next. An AI agent reads it as the <code>findings</code> tool: see <a href="./connecting-an-agent">Connecting an agent</a>.
+        </p>
+
         <div class="guide-table-wrap">
           <table class="guide-table">
             <thead><tr><th>Parameter</th><th>What it does</th></tr></thead>
@@ -5850,7 +6113,7 @@ Content-Type: application/json
               <tr><td><code>false-alarm</code></td><td>disposition</td><td>Adjudicated not real, with a reason. The reason decides whether it records a proposal.</td></tr>
               <tr><td><code>acknowledged</code></td><td>disposition</td><td>Real and accepted: a known blind spot the operator chooses to leave. Parked, not dismissed.</td></tr>
               <tr><td><code>untriaged</code></td><td>state only</td><td>No record yet.</td></tr>
-              <tr><td><code>resolved</code></td><td>state only</td><td>Reserved for a finding whose fix has been applied. Planned. Not in 0.52.3: nothing sets it yet, so close a fixed finding with <code>acknowledged</code>.</td></tr>
+              <tr><td><code>resolved</code></td><td>state only</td><td>Reserved for a finding whose fix has been applied. Planned. Not in 0.52.6: nothing sets it yet, so close a fixed finding with <code>acknowledged</code>.</td></tr>
             </tbody>
           </table>
         </div>
@@ -5958,8 +6221,8 @@ Content-Type: application/json
           <h2 class="guide-part-t">Authority and governance</h2>
         </div>
 
-        <section id="authority" class="guide-chapter-block" aria-label="Chapter 22">
-<p class="guide-eyebrow">Chapter 22</p>
+        <section id="authority" class="guide-chapter-block" aria-label="Chapter 23">
+<p class="guide-eyebrow">Chapter 23</p>
         <h3 class="guide-h1">Authority</h3>
         <p class="guide-meta"></p>
 
@@ -6074,7 +6337,7 @@ Content-Type: application/json
         </p>
 
         <p>
-          Each dependency carries a condition. Today every one is <code>identity</code>: the dependency must be the same thing. Three others are in the schema and are planned. Not in 0.52.3.
+          Each dependency carries a condition. Today every one is <code>identity</code>: the dependency must be the same thing. Three others are in the schema and are planned. Not in 0.52.6.
         </p>
 
         <div class="guide-table-wrap">
@@ -6146,8 +6409,8 @@ Content-Type: application/json
         </section>
 
 
-        <section id="authority-governance" class="guide-chapter-block" aria-label="Chapter 23">
-<p class="guide-eyebrow">Chapter 23</p>
+        <section id="authority-governance" class="guide-chapter-block" aria-label="Chapter 24">
+<p class="guide-eyebrow">Chapter 24</p>
         <h3 class="guide-h1">Authority governance</h3>
         <p class="guide-meta"></p>
 
@@ -6172,7 +6435,7 @@ Content-Type: application/json
         </p>
 
         <p>
-          Who <em>may</em> act is a separate question. In 0.52.3 any operator token may take any of these actions, and each is stamped with the name. Granting actions to some operators and not others, through your own identity system, is planned. Not in 0.52.3. The action names below are the vocabulary it will use.
+          Who <em>may</em> act is a separate question. An operator token may take any of these actions, and each is stamped with the name. A reader token may take none of them: its one action is recording a review (<code>reviews.record</code>), stamped with its operator id. See <a href="./connecting-an-agent">Connecting an agent</a>. Granting actions to some operators and not others, through your own identity system, is planned. Not in 0.52.6. The action names below are the vocabulary it will use.
         </p>
 
         <div class="guide-table-wrap">
@@ -6362,8 +6625,8 @@ Content-Type: application/json
           <h2 class="guide-part-t">Operational utilities</h2>
         </div>
 
-        <section id="subscriptions" class="guide-chapter-block" aria-label="Chapter 24">
-<p class="guide-eyebrow">Chapter 24</p>
+        <section id="subscriptions" class="guide-chapter-block" aria-label="Chapter 25">
+<p class="guide-eyebrow">Chapter 25</p>
         <h3 class="guide-h1">Route a verdict to a human</h3>
         <p class="guide-meta"></p>
 
@@ -6596,8 +6859,8 @@ x-holonograph-run-mode: production</code></pre>
         </section>
 
 
-        <section id="outcome-delivery" class="guide-chapter-block" aria-label="Chapter 25">
-<p class="guide-eyebrow">Chapter 25</p>
+        <section id="outcome-delivery" class="guide-chapter-block" aria-label="Chapter 26">
+<p class="guide-eyebrow">Chapter 26</p>
         <h3 class="guide-h1">Outcome delivery</h3>
         <p class="guide-meta"></p>
 
@@ -6735,7 +6998,7 @@ Content-Type: application/json
         </div>
 
         <p>
-          The first three are derived today. The last two are planned. Not in 0.52.3. They are already in the enum, so they will arrive without a wire change. <code>settleMs</code> on the terminal stage sets the boundary between <code>in-flight</code> and <code>dark</code>; absent, the reader&rsquo;s default applies.
+          The first three are derived today. The last two are planned. Not in 0.52.6. They are already in the enum, so they will arrive without a wire change. <code>settleMs</code> on the terminal stage sets the boundary between <code>in-flight</code> and <code>dark</code>; absent, the reader&rsquo;s default applies.
         </p>
 
         <h4 id="reading-the-output">Reading the output</h4>
@@ -6799,8 +7062,8 @@ Content-Type: application/json
         </section>
 
 
-        <section id="compaction" class="guide-chapter-block" aria-label="Chapter 26">
-<p class="guide-eyebrow">Chapter 26</p>
+        <section id="compaction" class="guide-chapter-block" aria-label="Chapter 27">
+<p class="guide-eyebrow">Chapter 27</p>
         <h3 class="guide-h1">Compaction &amp; husking</h3>
         <p class="guide-meta"></p>
 
@@ -7014,8 +7277,8 @@ Content-Type: application/json
         </section>
 
 
-        <section id="dashboard" class="guide-chapter-block" aria-label="Chapter 27">
-<p class="guide-eyebrow">Chapter 27</p>
+        <section id="dashboard" class="guide-chapter-block" aria-label="Chapter 28">
+<p class="guide-eyebrow">Chapter 28</p>
         <h3 class="guide-h1">The dashboard</h3>
         <p class="guide-meta"></p>
 
@@ -7039,7 +7302,7 @@ Content-Type: application/json
         </div>
 
         <p>
-          Settings holds three things: the lens endpoint, the bearer token, and whether to poll. They persist in the browser. Three URL parameters change the mode without being saved: <code>?mock=true</code> renders canned data for a demo, <code>?embed=1</code> hides the operator chrome for an iframed lens and defaults the palette to dark, and <code>?theme=light</code> or <code>dark</code> pins the palette for that load only.
+          Settings holds three things: the lens endpoint, the bearer token, and whether to poll. They persist in the browser. Under the token it shows the operator id the lens gives that token. Three URL parameters change the mode without being saved: <code>?mock=true</code> renders canned data for a demo, <code>?embed=1</code> hides the operator chrome for an iframed lens and defaults the palette to dark, and <code>?theme=light</code> or <code>dark</code> pins the palette for that load only.
         </p>
 
         <p>
@@ -7069,7 +7332,7 @@ Content-Type: application/json
             <thead><tr><th>Tab</th><th>The question</th><th>Reads</th></tr></thead>
             <tbody>
               <tr><td><strong>Act</strong></td><td>What needs attention now.</td><td><code>GET /lens/attention</code>, <code>GET /lens/attention/evidence</code>, <code>POST /lens/attention/triage</code> and <code>/batch</code>, <code>POST /lens/authority/tear/acknowledge</code></td></tr>
-              <tr><td><strong>Trust</strong></td><td>Can I believe the numbers, and where am I blind.</td><td><code>GET /lens/verdict-reliability</code>, <code>GET /lens/reach</code>, <code>GET /lens/facet-coverage</code>, <code>GET /holonograph/contract</code>, <code>GET /lens/judge-claim-coverage</code>, <code>POST /lens/co-groundedness/screen</code></td></tr>
+              <tr><td><strong>Trust</strong></td><td>Can I believe the numbers, and where am I blind.</td><td><code>GET /lens/eval-trust</code>, <code>GET /lens/verdict-reliability</code>, <code>GET /lens/reach</code>, <code>GET /lens/facet-coverage</code>, <code>GET /holonograph/contract</code>, <code>GET /lens/judge-claim-coverage</code>, <code>POST /lens/co-groundedness/screen</code></td></tr>
               <tr><td><strong>Curate</strong></td><td>What change should I propose and approve.</td><td><code>GET /holonograph/contract</code>, <code>GET /lens/facet-coverage</code>, plus the desks below</td></tr>
               <tr><td><strong>Explore</strong></td><td>What do the raw events say.</td><td><code>GET /lens/events</code>, <code>GET /lens/events/{id}</code> and its <code>/judge-verdicts</code>, <code>GET /lens/events/provenance-counts</code>, <code>GET /lens/verdict-reliability</code>, <code>GET /holonograph/contract</code>, <code>GET /lens/availability</code></td></tr>
             </tbody>
@@ -7077,7 +7340,7 @@ Content-Type: application/json
         </div>
 
         <p>
-          Trust is the standing-health counterpart to Act: the readouts you check before believing a clean verdict. Explore is the bench the other three route down into, scoped by whatever row sent you there.
+          Trust is the standing-health counterpart to Act: the readouts you check before believing a clean verdict. Its first section is <a href="./eval-trust">Eval trust</a>. Explore is the bench the other three route down into, scoped by whatever row sent you there.
         </p>
 
         <h5 id="act">Act</h5>
@@ -7134,7 +7397,11 @@ Content-Type: application/json
         </p>
 
         <p>
-          An event opens on the right with its four layers and every judgment of it, one card per judge.
+          The search box narrows the list to records that contain what you type, anywhere in them; a pasted record or call id narrows it to that record or call.
+        </p>
+
+        <p>
+          Each call shows its judge&rsquo;s verdict, also when the judge sent it as a record of its own. A call still waiting reads &ldquo;waiting for judge&rdquo;, then &ldquo;judge didn&rsquo;t answer&rdquo; once the surface&rsquo;s <code>judgePendingStalenessMs</code> has passed. A call with no judgment reads &ldquo;not judged&rdquo;, or &ldquo;call failed&rdquo;, never &ldquo;pass&rdquo;. An event opens on the right with its four layers and every judgment of it, one card per judge.
         </p>
 
         <h5 id="the-slide-overs">The slide-overs</h5>
@@ -7253,8 +7520,8 @@ Content-Type: application/json
         </section>
 
 
-        <section id="running-the-lens" class="guide-chapter-block" aria-label="Chapter 28">
-<p class="guide-eyebrow">Chapter 28</p>
+        <section id="running-the-lens" class="guide-chapter-block" aria-label="Chapter 29">
+<p class="guide-eyebrow">Chapter 29</p>
         <h3 class="guide-h1">Running the lens</h3>
         <p class="guide-meta"></p>
 
@@ -7320,6 +7587,7 @@ Content-Type: application/json
               <tr><td><code>APERTURE_AGENT_TOKEN</code></td><td>The agent</td><td>Model calls, recording events, outage marks, OpenTelemetry traces, and reading the contract, health, version and license. Everything else answers <code>403</code>.</td></tr>
               <tr><td><code>APERTURE_TOKEN</code></td><td>The operator</td><td>Everything, including reading records, approvals and contract changes. It is also the token the dashboard asks for in its settings.</td></tr>
               <tr><td><code>APERTURE_OPERATOR_IDENTITIES_PATH</code></td><td>Each person who approves</td><td>A JSON list that gives each person a token of their own.</td></tr>
+              <tr><td>An entry with <code>"tier": "reader"</code></td><td>An agent or a reviewing model</td><td>The reads the agent tools use, and recording a review. No prompts or answers unless <code>APERTURE_READER_PAYLOAD=true</code>. See <a href="./connecting-an-agent">Connecting an agent</a>.</td></tr>
             </tbody>
           </table>
         </div>
@@ -7336,6 +7604,14 @@ Content-Type: application/json
   { "operatorId": "first-person", "token": "&lt;their token&gt;" },
   { "operatorId": "second-person", "token": "&lt;their token&gt;" }
 ]</code></pre>
+
+        <p>
+          An entry&rsquo;s <code>tier</code> is <code>reader</code>, or <code>operator</code> for a person, which is the same as leaving it out. Any other value stops the lens at startup.
+        </p>
+
+        <p>
+          To see the operator id a token stands for, open <strong>Settings</strong> in the dashboard, or read <code>GET /lens/operator</code>: <code>{ "operatorId": "first-person", "verified": true }</code>, or <code>{ "operatorId": null, "verified": false }</code> when no entry names the token.
+        </p>
 
         <p>
           The dashboard page has a password of its own, <code>APERTURE_DASHBOARD_PASSWORD</code>, with the user name <code>operator</code>. Without it, anyone who can reach the address can open the page, but still needs a token to see any data.
@@ -7486,12 +7762,162 @@ Content-Type: application/json
               <tr><td><code>GET /holonograph/health</code></td><td>Health, storage backend, drafting</td></tr>
               <tr><td><code>GET /lens/release</code></td><td>The version running</td></tr>
               <tr><td><code>GET /lens/license</code></td><td>License state and end date</td></tr>
+              <tr><td><code>POST /mcp</code></td><td>The reads as MCP tools for an agent. See <a href="./connecting-an-agent">Connecting an agent</a></td></tr>
               <tr><td><code>POST /holonograph/archive/erase/plan</code></td><td>What an erasure would cover</td></tr>
               <tr><td><code>POST /holonograph/archive/erase</code></td><td>Carry out a plan</td></tr>
               <tr><td><code>GET /holonograph/retention/policy</code></td><td>How long records stay whole. See <a href="./compaction">Compaction</a></td></tr>
             </tbody>
           </table>
         </div>
+        </section>
+
+
+        <section id="connecting-an-agent" class="guide-chapter-block" aria-label="Chapter 30">
+<p class="guide-eyebrow">Chapter 30</p>
+        <h3 class="guide-h1">Connecting an agent</h3>
+        <p class="guide-meta"></p>
+        <p class="guide-lede">
+          The lens serves its reads as MCP tools. Point Claude Code, Claude Desktop or any MCP client at the lens, give it a reader token, and the agent can ask what the lens has found without learning its endpoints. It reads and records reviews; it cannot change anything you decide.
+        </p>
+
+        <h4 id="what-it-is">What it is</h4>
+
+        <p>
+          <code>POST /mcp</code> is a remote MCP endpoint served by the lens binary itself. Each tool is one of the lens&rsquo;s reads, with its inputs described, and <code>lens_status</code> puts the status reads together in one call. Because the running binary serves the tools, a new read arrives with the release that serves it: there is nothing to install and nothing to keep in step.
+        </p>
+
+        <p>
+          A tool call is the request it stands for. It goes through the same checks, under the agent&rsquo;s own token and run mode, and returns the same JSON. What a token cannot call over HTTP, it cannot call as a tool.
+        </p>
+
+        <h4 id="why-it-matters">Why it matters</h4>
+
+        <ul>
+          <li><strong>The agent reads the lens the way you do.</strong> It can check the findings, the eval trust readout or a judge&rsquo;s repeatability before it answers you, instead of you pasting results into a chat.</li>
+          <li><strong>Safe defaults travel with the tool.</strong> <code>events_search</code> always folds judge verdicts onto the calls they judged, so a judged call never reads as unjudged. Paged reads start with a page that fits an agent&rsquo;s context.</li>
+          <li><strong>Decisions stay with you.</strong> Contract changes, approvals, triage, retention, erasure, archive mounts, multiplex runs and subscriptions are never tools. The one write is recording a review.</li>
+        </ul>
+
+        <h4 id="how-to-use-it">How to use it</h4>
+
+        <h5 id="give-the-agent-a-reader-token">Give the agent a reader token</h5>
+
+        <p>
+          Add an entry with <code>"tier": "reader"</code> to the identity list named by <code>APERTURE_OPERATOR_IDENTITIES_PATH</code> (see <a href="./running-the-lens#tokens">Tokens</a>), and restart the lens:
+        </p>
+
+        <pre><code>[
+  { "operatorId": "first-person", "token": "&lt;their token&gt;" },
+  { "operatorId": "review-agent", "token": "&lt;its token&gt;", "tier": "reader" }
+]</code></pre>
+
+        <p>
+          A reader token opens the reads and one write, recording a review. Everything else answers <code>403</code>. A review it records carries its operator id, so give each agent, and each model that reviews judgments, a token of its own. <code>tier</code> is <code>reader</code>, or left out for a person; any other value stops the lens at startup, so a typo cannot hand out an operator&rsquo;s access.
+        </p>
+
+        <div class="guide-callout">
+          <span class="callout-label">Prompts and answers stay out by default</span>
+          A reader token does not see the records themselves, with their prompts and answers, unless the deployment sets <code>APERTURE_READER_PAYLOAD=true</code>. Leave it off where the records hold documents an agent should not carry into its context. <code>GET /holonograph/health</code> shows the setting as <code>readerPayload</code>.
+        </div>
+
+        <h5 id="point-the-client-at-the-lens">Point the MCP client at the lens</h5>
+
+        <p>In Claude Code, put this in <code>.mcp.json</code> at the project root. Other MCP clients take the same URL and headers.</p>
+
+        <pre><code>{
+  "mcpServers": {
+    "holonograph": {
+      "type": "http",
+      "url": "https://&lt;your lens&gt;/mcp",
+      "headers": {
+        "Authorization": "Bearer &lt;reader token&gt;",
+        "x-holonograph-run-mode": "production"
+      }
+    }
+  }
+}</code></pre>
+
+        <p>
+          The <a href="./run-modes">run mode</a> is required here as everywhere: a connection without it is refused before it starts. Use <code>production</code> to read production history.
+        </p>
+
+        <h5 id="what-each-token-sees">What each token sees</h5>
+
+        <p>The tool list is the set the token can call, so an agent is never offered a tool that would refuse it.</p>
+
+        <div class="guide-table-wrap">
+          <table class="guide-table">
+            <thead><tr><th>Token</th><th>Tools</th></tr></thead>
+            <tbody>
+              <tr><td>A reader token</td><td>Nine: every tool below except <code>events_search</code>, which needs <code>APERTURE_READER_PAYLOAD=true</code></td></tr>
+              <tr><td><code>APERTURE_AGENT_TOKEN</code></td><td><code>lens_status</code> and <code>contract_summary</code></td></tr>
+              <tr><td>An operator&rsquo;s token</td><td>All ten. It shows the agent every stored prompt and answer</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h5 id="recording-reviews">Recording reviews</h5>
+
+        <p>
+          An agent in a reviewer&rsquo;s role takes items from <code>review_sample</code> and records each verdict with <code>review_record</code>, sending <code>selectedBy: "review-sample"</code> with the sample&rsquo;s <code>sampleId</code>. Only reviews of a proposed sample count toward agreement. Send a <code>reviewId</code> of your own so a retry records the review once.
+        </p>
+
+        <h4 id="reading-the-output">Reading the output</h4>
+
+        <ul>
+          <li><strong>The read, unchanged.</strong> A tool returns the JSON of its request as structured content, and the same JSON as text. Where the read has a published schema, the tool declares it as its output schema.</li>
+          <li><strong><code>null</code> means not measured.</strong> A field the lens has no measurement for is <code>null</code> or carries a tag saying what is missing. It is never rewritten as zero.</li>
+          <li><strong>Refusals come back as errors.</strong> A read the request would refuse returns an error result with the HTTP status and the lens&rsquo;s message, such as <code>HTTP 400</code> for a missing <code>surfaceId</code>.</li>
+          <li><strong><code>lens_status</code> lists what it could not read.</strong> A part the token cannot open is <code>null</code> and named under <code>unavailable</code> with its status.</li>
+          <li><strong>While the license holds reads,</strong> the endpoint still answers and each tool returns <code>license_gated</code>, so the agent can tell you why.</li>
+        </ul>
+
+        <h4 id="reference">Reference</h4>
+
+        <h5 id="endpoint">Endpoint</h5>
+
+        <ul>
+          <li><code>POST /mcp</code>, also at <code>POST /holonograph/mcp</code>. Streamable HTTP, stateless, JSON responses. <code>GET</code> and <code>DELETE</code> answer <code>405</code>.</li>
+          <li>Headers: <code>Authorization: Bearer &lt;token&gt;</code> and <code>x-holonograph-run-mode</code>. Without a token, <code>401</code>; without a run mode, <code>400</code>.</li>
+        </ul>
+
+        <h5 id="tools">Tools</h5>
+
+        <div class="guide-table-wrap">
+          <table class="guide-table">
+            <thead><tr><th>Tool</th><th>The read</th><th>What it answers</th></tr></thead>
+            <tbody>
+              <tr><td><code>lens_status</code></td><td><code>GET /lens/release</code>, <code>/holonograph/health</code>, <code>/lens/license</code>, <code>/lens/operator</code></td><td>The release, health, license, and which operator the token stands for</td></tr>
+              <tr><td><code>contract_summary</code></td><td><code>GET /holonograph/contract</code></td><td>The contract in force: surfaces, roles, dimensions, pass marks</td></tr>
+              <tr><td><code>findings</code></td><td><code>GET /lens/attention</code></td><td>The findings, ranked by severity, 50 to a page</td></tr>
+              <tr><td><code>events_search</code></td><td><code>GET /lens/events</code></td><td>The records, newest first, 25 to a page, with judge verdicts folded in</td></tr>
+              <tr><td><code>eval_trust</code></td><td><code>GET /lens/eval-trust</code></td><td>How much of a judged result is noise, per dimension of one surface</td></tr>
+              <tr><td><code>judge_rescore_proposal</code></td><td><code>GET /lens/judge-rescore/proposal</code></td><td>Which judgments to score again to measure the judge, with the calls and their cost</td></tr>
+              <tr><td><code>judge_repeatability</code></td><td><code>GET /lens/judge-repeatability</code></td><td>How often the judge changes its verdict on the same input</td></tr>
+              <tr><td><code>review_sample</code></td><td><code>GET /lens/reviews/sample</code></td><td>Which judgments a person or a reviewing model should check</td></tr>
+              <tr><td><code>review_record</code></td><td><code>POST /lens/reviews</code></td><td>Records one reviewer verdict. The only tool that writes</td></tr>
+              <tr><td><code>verdict_reliability</code></td><td><code>GET /lens/verdict-reliability</code></td><td>Judge verdicts a deterministic check contradicted or could not verify</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h5 id="settings">Settings</h5>
+
+        <div class="guide-table-wrap">
+          <table class="guide-table">
+            <thead><tr><th>Setting</th><th>Default</th><th>What it does</th></tr></thead>
+            <tbody>
+              <tr><td><code>APERTURE_OPERATOR_IDENTITIES_PATH</code></td><td>unset</td><td>The identity list. An entry&rsquo;s <code>tier</code> is <code>reader</code>, or left out for a person</td></tr>
+              <tr><td><code>APERTURE_READER_PAYLOAD</code></td><td><code>false</code></td><td><code>true</code> lets reader tokens read the records themselves (<code>GET /lens/events</code>, <code>events_search</code>)</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h5 id="holonoport">Holonoport</h5>
+
+        <p>
+          Holonoport serves <code>/mcp</code> with the tools for what it keeps: <code>lens_status</code> (release, health, license), <code>contract_summary</code> and <code>events_search</code>.
+        </p>
         </section>
 
 
@@ -7503,7 +7929,7 @@ Content-Type: application/json
   <footer class="guide-footer">
     <span>© 2026 Precision Innovations LLC</span>
     <span>The Guide · Mark II</span>
-    <span>Patent pending · v0.52.3 · client 0.29.0</span>
+    <span>Patent pending · v0.52.6 · client 0.32.0</span>
   </footer>
 <script src="../mobilenav.js?v=2"></script>
 <script src="../intent.js?v=1" defer></script>

@@ -164,25 +164,27 @@ The operator's manual lives at https://holonograph.ai/guide/. It documents the c
 - 16 Rubric coverage and de-saturation: https://holonograph.ai/guide/rubric-coverage
 - 17 Facet separability: https://holonograph.ai/guide/facet-separability
 - 18 Judge modes and reflection: https://holonograph.ai/guide/judge-modes
+- 19 Eval trust: https://holonograph.ai/guide/eval-trust
 
 **Seams and soak**
 
-- 19 Seams: https://holonograph.ai/guide/seams
-- 20 The seam monitor: https://holonograph.ai/guide/seam-monitor
-- 21 The attention spine: https://holonograph.ai/guide/attention-spine
+- 20 Seams: https://holonograph.ai/guide/seams
+- 21 The seam monitor: https://holonograph.ai/guide/seam-monitor
+- 22 The attention spine: https://holonograph.ai/guide/attention-spine
 
 **Authority and governance**
 
-- 22 Authority: https://holonograph.ai/guide/authority
-- 23 Authority governance: https://holonograph.ai/guide/authority-governance
+- 23 Authority: https://holonograph.ai/guide/authority
+- 24 Authority governance: https://holonograph.ai/guide/authority-governance
 
 **Operational utilities**
 
-- 24 Route a verdict to a human: https://holonograph.ai/guide/subscriptions
-- 25 Outcome delivery: https://holonograph.ai/guide/outcome-delivery
-- 26 Compaction & husking: https://holonograph.ai/guide/compaction
-- 27 The dashboard: https://holonograph.ai/guide/dashboard
-- 28 Running the lens: https://holonograph.ai/guide/running-the-lens
+- 25 Route a verdict to a human: https://holonograph.ai/guide/subscriptions
+- 26 Outcome delivery: https://holonograph.ai/guide/outcome-delivery
+- 27 Compaction & husking: https://holonograph.ai/guide/compaction
+- 28 The dashboard: https://holonograph.ai/guide/dashboard
+- 29 Running the lens: https://holonograph.ai/guide/running-the-lens
+- 30 Connecting an agent: https://holonograph.ai/guide/connecting-an-agent
 
 The Guide is capability-only by design. Deeper technical validation of the underlying methodology is available under NDA.
 

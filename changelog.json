@@ -6,6 +6,58 @@
   },
   "releases": [
     {
+      "track": "sdk", "version": "0.32.0", "date": "2027-01-01",
+      "title": "Findings from code",
+      "notes": [
+        "client.attention returns the findings, ranked by severity, a page at a time.",
+        "The client's reads are now built from the lens's own description of each request, so they stay in step with the lens. The types of every existing method are unchanged."
+      ]
+    },
+    {
+      "track": "lens", "version": "0.52.6", "date": "2027-01-01",
+      "title": "Ask the lens from an AI assistant",
+      "notes": [
+        "The lens serves its reads as MCP tools. Point Claude Code, Claude Desktop or any MCP client at it with a token, and the assistant can ask what the lens has found: its status, the contract, findings, events, eval trust, re-scores and reviews. A tool call passes the same checks as its request and returns the same answer.",
+        "Reader tokens: an entry in the identity map marked reader reads and records reviews, and nothing else. It does not see prompts and answers unless the deployment allows it. An unknown tier stops the lens at startup."
+      ]
+    },
+    {
+      "track": "sdk", "version": "0.31.0", "date": "2027-01-01",
+      "title": "Eval trust reads and reviews",
+      "notes": [
+        "New reads: evalTrust, judgeRescore.proposal and judgeRescore.repeatability, reviews.sample and reviews.record, and operator(), the operator id your token stands for.",
+        "judgeCodeVersion stamps the version of your judge code on every judged dimension."
+      ]
+    },
+    {
+      "track": "lens", "version": "0.52.5", "date": "2027-01-01",
+      "title": "Eval trust: how much of a judged score is noise",
+      "notes": [
+        "The Trust view has an Eval trust section, also a read: per judged dimension, how far the score moves when the same input comes back, how often the judge changes its verdict, how often reviewers agree with it, and what changed since the score last shifted, with who controls each cause. Anything not measured yet is tagged, never zero.",
+        "The lens proposes production judgments to score again with the same judge, near the pass mark first, with what the run will cost, and reports how often the verdict flipped. Re-scores are sent as replay, so they never change a production result.",
+        "Reviews: the lens proposes judgments for a person, or a model in a rater role, to review, and keeps each pass or fail as a record of its own, never a lesson. Only reviews of a proposed sample count toward agreement.",
+        "Declare the version of your judge code and a change counts as a change of judge: measurements under the old code read stale, and the drift report names it. Settings shows the operator id your token stands for."
+      ]
+    },
+    {
+      "track": "sdk", "version": "0.30.0", "date": "2026-12-29",
+      "title": "On zod 4",
+      "notes": [
+        "The client and the types package move to zod 4, which carries the fix for a zod security advisory. The types package now needs zod 4: if you compose its schemas with your own, use zod 4 there too.",
+        "The client's types now list the two timeouts and onCoverageDivergence, which already worked."
+      ]
+    },
+    {
+      "track": "lens", "version": "0.52.4", "date": "2026-12-28",
+      "title": "The judge's verdict in Explore",
+      "notes": [
+        "Explore shows the judge's verdict in the list, the Pass/Fail filter and the event's detail, also when the judge sent it as a record of its own. A call still waiting reads \"waiting for judge\", then \"judge didn't answer\" once the surface's staleness window has passed. The health view's pass rate counts judged calls only.",
+        "Mark a dimension that only records that the call completed with liveness: true. A call with no other result then reads \"not judged\", or \"call failed\", instead of pass.",
+        "Explore has a search box that matches anywhere in a record, and a pasted record or call id narrows the list to it. Approvals take your operator id from the lens, and a refused request shows the lens's reason.",
+        "Re-running or comparing a call recorded with its own instructions now sends those instructions. Erasing a record also erases the judge calls that graded it. The agent's token can read the contract version and pass marks, also after the license ends."
+      ]
+    },
+    {
       "track": "lens", "version": "0.52.3", "date": "2026-12-21",
       "title": "A license, your own datastore, and a token for the agent",
       "notes": [

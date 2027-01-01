@@ -7,8 +7,8 @@
 <title>SDK reference · The Guide · Holonograph</title>
 <meta name="description" content="The HolonographClient end-to-end: the messages.create → reportOutcome flow, attaching a structured claim so the lens checks your judge deterministically (verdict reliability), plus contract, availability, and the emit modes." />
 <meta name="discloses" content="capability-only" />
-<meta name="reflects-version" content="v0.52.3" />
-<meta name="reflects-client-version" content="0.29.1" />
+<meta name="reflects-version" content="v0.52.6" />
+<meta name="reflects-client-version" content="0.32.0" />
 <meta name="status" content="live" />
 <meta name="sign-off-required" content="false" />
 <link rel="canonical" href="https://holonograph.ai/guide/sdk-reference" />
@@ -87,19 +87,21 @@
         <li><span class="s-num">16</span><a href="./rubric-coverage" class="s-ttl">Rubric coverage and de-saturation</a></li>
         <li><span class="s-num">17</span><a href="./facet-separability" class="s-ttl">Facet separability</a></li>
         <li><span class="s-num">18</span><a href="./judge-modes" class="s-ttl">Judge modes and reflection</a></li>
+        <li><span class="s-num">19</span><a href="./eval-trust" class="s-ttl">Eval trust</a></li>
         <li class="s-part">Seams and soak</li>
-        <li><span class="s-num">19</span><a href="./seams" class="s-ttl">Seams</a></li>
-        <li><span class="s-num">20</span><a href="./seam-monitor" class="s-ttl">The seam monitor</a></li>
-        <li><span class="s-num">21</span><a href="./attention-spine" class="s-ttl">The attention spine</a></li>
+        <li><span class="s-num">20</span><a href="./seams" class="s-ttl">Seams</a></li>
+        <li><span class="s-num">21</span><a href="./seam-monitor" class="s-ttl">The seam monitor</a></li>
+        <li><span class="s-num">22</span><a href="./attention-spine" class="s-ttl">The attention spine</a></li>
         <li class="s-part">Authority and governance</li>
-        <li><span class="s-num">22</span><a href="./authority" class="s-ttl">Authority</a></li>
-        <li><span class="s-num">23</span><a href="./authority-governance" class="s-ttl">Authority governance</a></li>
+        <li><span class="s-num">23</span><a href="./authority" class="s-ttl">Authority</a></li>
+        <li><span class="s-num">24</span><a href="./authority-governance" class="s-ttl">Authority governance</a></li>
         <li class="s-part">Operational utilities</li>
-        <li><span class="s-num">24</span><a href="./subscriptions" class="s-ttl">Route a verdict to a human</a></li>
-        <li><span class="s-num">25</span><a href="./outcome-delivery" class="s-ttl">Outcome delivery</a></li>
-        <li><span class="s-num">26</span><a href="./compaction" class="s-ttl">Compaction &amp; husking</a></li>
-        <li><span class="s-num">27</span><a href="./dashboard" class="s-ttl">The dashboard</a></li>
-        <li><span class="s-num">28</span><a href="./running-the-lens" class="s-ttl">Running the lens</a></li>
+        <li><span class="s-num">25</span><a href="./subscriptions" class="s-ttl">Route a verdict to a human</a></li>
+        <li><span class="s-num">26</span><a href="./outcome-delivery" class="s-ttl">Outcome delivery</a></li>
+        <li><span class="s-num">27</span><a href="./compaction" class="s-ttl">Compaction &amp; husking</a></li>
+        <li><span class="s-num">28</span><a href="./dashboard" class="s-ttl">The dashboard</a></li>
+        <li><span class="s-num">29</span><a href="./running-the-lens" class="s-ttl">Running the lens</a></li>
+        <li><span class="s-num">30</span><a href="./connecting-an-agent" class="s-ttl">Connecting an agent</a></li>
       </ol>
     </aside>
 
@@ -167,12 +169,13 @@ const client = new HolonographClient({
             <thead><tr><th>Option</th><th>Shape</th><th>Notes</th></tr></thead>
             <tbody>
               <tr><td><code>endpoint</code></td><td>string</td><td>URL where your running Holonograph lens is reachable. The server listens on port 8787 unless <code>APERTURE_PORT</code> says otherwise.</td></tr>
-              <tr><td><code>token</code></td><td>string (opt)</td><td>Bearer token, when the lens requires one. Give an agent its own limited token: it can make calls, report outcomes and read the contract, and nothing else, so <code>contract.register</code> and reading events answer <code>403</code>. See <a href="./running-the-lens">Running the lens</a>.</td></tr>
+              <tr><td><code>token</code></td><td>string (opt)</td><td>Bearer token, when the lens requires one. Give an agent its own limited token: it can make calls, report outcomes and read the contract, and nothing else, so <code>contract.register</code> and reading events answer <code>403</code>. A reader token does the reverse: it reads and records reviews, and cannot make calls. See <a href="./running-the-lens">Running the lens</a>.</td></tr>
               <tr><td><code>runMode</code></td><td>enum (opt)</td><td>One of the canonical modes (<code>production</code>, <code>test</code>, <code>eval</code>, <code>replay</code>, <code>local_dev</code>). Sent as <code>x-holonograph-run-mode</code> on every request. Can be resolved per-call at request time; see <a href="./run-modes">Run modes</a>.</td></tr>
               <tr><td><code>lensVersion</code></td><td>string</td><td>Identifier of the lens configuration this client should call under. Pinned into every evaluation event this client produces. Use the <code>versionId</code> from <code>GET /holonograph/contract</code>. Do not make one up: the lens accepts it, and your records then belong to a version that does not exist.</td></tr>
               <tr><td><code>substrate</code></td><td>object</td><td>The <code>SubstrateSnapshot</code> attached to every event. The fields are below.</td></tr>
               <tr><td><code>emit</code></td><td>object (opt)</td><td>Delivery mode + buffering configuration for evaluation events. Four modes (<code>sync</code>, <code>buffered</code>, <code>otlp</code>, <code>dual</code>) trade caller latency against throughput and export path. Defaults to <code>{ mode: "sync" }</code>. See <a href="#delivery-modes">Delivery modes</a> below.</td></tr>
               <tr><td><code>captureRawRequest</code></td><td>boolean (opt)</td><td>Store the request, which is your prompt, with each record. Default <code>false</code>, so prompts are not kept. Fixtures made from a record, live multiplex runs and the reads that compare a judge with its prompt all need it.</td></tr>
+              <tr><td><code>judgeCodeVersion</code></td><td>string (opt)</td><td>A version of your judge code, stamped on every dimension that carries a <code>judge</code> identity. Use a hash of the judge code files, not a deploy commit. See <a href="./eval-trust#declare-the-judge-code-version">Eval trust</a>.</td></tr>
               <tr><td><code>onUnknownColumn</code></td><td>enum (opt)</td><td>What to do with a column the contract does not declare: <code>warn</code> (default, still sent), <code>throw</code>, or <code>ignore</code>.</td></tr>
               <tr><td><code>captureCallSite</code></td><td>boolean (opt)</td><td>Record which line of your code made each call. Default <code>true</code>. Set <code>false</code> to keep source paths out of the record.</td></tr>
               <tr><td><code>callSiteSkipFrames</code></td><td>number (opt)</td><td>How many wrapper functions to skip when finding that line. Default 0.</td></tr>
@@ -183,10 +186,6 @@ const client = new HolonographClient({
             </tbody>
           </table>
         </div>
-
-        <p>
-          The two timeouts and <code>onCoverageDivergence</code> work in client 0.29.1, but its types do not list them yet.
-        </p>
 
         <h3 id="the-substrate-object">The <code>substrate</code> object</h3>
 
@@ -550,7 +549,7 @@ const eventId = await handle.reportOutcome({
 
         <div class="guide-callout">
           <span class="callout-label">What this read gives you</span>
-          The reliability corpus also lists an entry named <code>saturating-anchor-regime</code>. In 0.52.3 this read never fills it in, so it always says <code>not-applicable</code>. Do not take that as a clean result; use the audit above.
+          The reliability corpus also lists an entry named <code>saturating-anchor-regime</code>. In 0.52.6 this read never fills it in, so it always says <code>not-applicable</code>. Do not take that as a clean result; use the audit above.
         </div>
 
         <h3 id="multiplex-grade-the-observers">Multiplex: grade the observers</h3>
@@ -699,10 +698,31 @@ watcher.stop();</code></pre>
 
         <p>Prefer <code>messages.create</code> for anything user-facing. <code>callDirectly</code> is for the cases above, not the everyday path.</p>
 
+        <h2 id="findings-eval-trust-and-reviews">Findings, eval trust and reviews</h2>
+
+        <p>
+          Reads for the operator&rsquo;s token or a reader token. The agent&rsquo;s token gets <code>403</code>.
+        </p>
+
+        <div class="guide-table-wrap">
+          <table class="guide-table">
+            <thead><tr><th>Method</th><th>Returns</th><th>Chapter</th></tr></thead>
+            <tbody>
+              <tr><td><code>attention(query?)</code></td><td>The findings, ranked by severity, a page at a time. Pass <code>nextCursor</code> back as <code>cursor</code>.</td><td><a href="./attention-spine#read-the-queue">The attention spine</a></td></tr>
+              <tr><td><code>evalTrust({ surfaceId })</code></td><td>The eval trust readout for one surface.</td><td rowspan="6"><a href="./eval-trust">Eval trust</a></td></tr>
+              <tr><td><code>judgeRescore.proposal(query)</code></td><td>Which production judgments to score again, and what it will cost.</td></tr>
+              <tr><td><code>judgeRescore.repeatability(query?)</code></td><td>How often the judge&rsquo;s verdict flipped on a re-score.</td></tr>
+              <tr><td><code>reviews.sample(query)</code></td><td>Which judgments to review.</td></tr>
+              <tr><td><code>reviews.record(review)</code></td><td>Records a reviewer&rsquo;s pass or fail.</td></tr>
+              <tr><td><code>operator()</code></td><td>The operator id your token stands for: <code>{ operatorId, verified }</code>.</td></tr>
+            </tbody>
+          </table>
+        </div>
+
         <h2 id="reads-the-client-does-not-wrap">Reads the client does not wrap</h2>
 
         <p>
-          The reads an integration reaches for that have no client method. Call them over HTTP at the paths below. An agent's own token opens only health, version, release, license and <code>POST /lens/availability/mark</code>; the rest need the operator's.
+          The reads an integration reaches for that have no client method. Call them over HTTP at the paths below. An agent&rsquo;s own token opens only health, version, release, license, the contract and <code>POST /lens/availability/mark</code>; the rest need the operator&rsquo;s token or a reader token. A reader token reads events only where the deployment allows it. For an AI agent rather than code, the lens serves its reads as MCP tools: see <a href="./connecting-an-agent">Connecting an agent</a>.
         </p>
 
         <div class="guide-table-wrap">
@@ -855,7 +875,7 @@ try {
               <tr><td colspan="3"><strong>Catch-all</strong></td></tr>
               <tr><td><code>internal</code></td><td>500</td><td>An uncaught exception. Report it.</td></tr>
 
-              <tr><td colspan="3"><strong>Defined, but not returned in 0.52.3</strong></td></tr>
+              <tr><td colspan="3"><strong>Defined, but not returned in 0.52.6</strong></td></tr>
               <tr><td><code>unauthenticated</code>, <code>missing_runmode</code></td><td>401, 400</td><td>These two refusals arrive with their status and no <code>code</code>. See above.</td></tr>
               <tr><td><code>gate_blocked</code></td><td>200</td><td>A block is a normal <code>200</code> with <code>substituted: true</code> and the block in <code>gateOutcome.action</code>. See <a href="./judge-modes">Judge modes</a>.</td></tr>
               <tr><td><code>streaming_not_yet_implemented</code></td><td>501</td><td>A streaming request completes normally and sets <code>streamingDowngraded</code>.</td></tr>
@@ -893,7 +913,7 @@ try {
   <footer class="guide-footer">
     <span>© 2026 Precision Innovations LLC</span>
     <span>Chapter 05 · SDK reference</span>
-    <span>Patent pending · v0.52.3 · client 0.29.1</span>
+    <span>Patent pending · v0.52.6 · client 0.32.0</span>
   </footer>
 <script src="./_assets/guide-search.js"></script>
 <script src="../guidenav.js"></script>

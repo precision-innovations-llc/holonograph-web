@@ -1,0 +1,367 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<meta name="theme-color" content="#f6f5f9" />
+<title>Eval trust · The Guide · Holonograph</title>
+<meta name="description" content="How much of a judged score is noise, whether the judge can be trusted, and who moved the score: the eval trust readout, re-scores, reviews and the judge code version." />
+<meta name="discloses" content="capability-only" />
+<meta name="status" content="live" />
+<meta name="sign-off-required" content="false" />
+<link rel="canonical" href="https://holonograph.ai/guide/eval-trust" />
+<meta property="og:type" content="article" />
+<meta property="og:site_name" content="Holonograph" />
+<meta property="og:locale" content="en_US" />
+<meta property="og:title" content="Eval trust · Holonograph Guide" />
+<meta property="og:description" content="How much of a judged score is noise, whether the judge can be trusted, and who moved the score: the eval trust readout, re-scores, reviews and the judge code version." />
+<meta property="og:url" content="https://holonograph.ai/guide/eval-trust" />
+<meta property="og:image" content="https://holonograph.ai/og/guide.jpg" />
+<meta property="og:image:width" content="1200" />
+<meta property="og:image:height" content="630" />
+<meta property="og:image:type" content="image/jpeg" />
+<meta property="og:image:alt" content="Holonograph, Guide: Operating the Instrument" />
+<meta name="twitter:image" content="https://holonograph.ai/og/guide.jpg" />
+<meta name="twitter:image:alt" content="Holonograph, Guide: Operating the Instrument" />
+<meta name="twitter:card" content="summary_large_image" />
+<meta name="twitter:site" content="@holonograph" />
+<meta name="twitter:title" content="Eval trust · Holonograph Guide" />
+<meta name="twitter:description" content="How much of a judged score is noise, whether the judge can be trusted, and who moved the score: the eval trust readout, re-scores, reviews and the judge code version." />
+<link rel="icon" href="/favicon.ico" sizes="32x32" />
+<link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+<link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Kodchasan:wght@200;300&display=swap" rel="stylesheet" />
+<link rel="stylesheet" href="../site.css?v=2" />
+  <link rel="stylesheet" href="../mobilenav.css?v=2" />
+  <link rel="stylesheet" href="./_assets/guide.css?v=10" />
+<!-- Google tag (gtag.js): deferred / async so it never blocks first paint -->
+<script async src="https://www.googletagmanager.com/gtag/js?id=G-MX42B47LTP"></script>
+<script>
+  window.dataLayer = window.dataLayer || [];
+  function gtag(){dataLayer.push(arguments);}
+  gtag('js', new Date());
+  gtag('config', 'G-MX42B47LTP', { client_storage: 'none' });
+</script>
+</head>
+<body>
+  <header class="site-header">
+    <div class="wrap"><nav>
+      <a class="brand" href="/"><span class="mark"><b>H</b>OLONOGRAPH<sup class="tm">&trade;</sup></span><span class="pp">patent&nbsp;pending</span></a>
+      <span class="nav-links"><a href="/ai-attribution">AI Attribution</a><a href="/attention-spine">Attention Spine</a><a href="/authority-governance/">Authority</a><a href="/seams">Seams</a><a href="/builders">Builders</a><a href="/guide/" class="on">Guide</a></span>
+      <a class="pill" href="/contact">Request a demo</a>
+    </nav></div>
+  </header>
+
+  <div class="guide-shell">
+
+    <aside class="guide-sidebar" aria-label="Chapter list">
+      <p class="guide-sidebar-title">The Guide</p>
+      <a class="guide-search" href="./all" data-guide-search>
+        <svg class="gs-icon" width="13" height="13" viewBox="0 0 16 16" fill="none" aria-hidden="true"><circle cx="6.8" cy="6.8" r="4.6" stroke="currentColor" stroke-width="1.6"/><path d="M10.3 10.3L14 14" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
+        <span class="gs-label">Search the Guide</span>
+        <span class="gs-key" data-guide-search-key>⌘K</span>
+      </a>
+      <ol>
+        <li class="s-part">Overview</li>
+        <li><span class="s-num">01</span><a href="./overview" class="s-ttl">Overview &amp; first principles</a></li>
+        <li class="s-part">Operating the lens</li>
+        <li><span class="s-num">02</span><a href="./surface-contracts" class="s-ttl">Surface contracts</a></li>
+        <li><span class="s-num">03</span><a href="./snapshot" class="s-ttl">The four-layer snapshot</a></li>
+        <li><span class="s-num">04</span><a href="./substrate-columns" class="s-ttl">Substrate columns</a></li>
+        <li><span class="s-num">05</span><a href="./sdk-reference" class="s-ttl">SDK reference</a></li>
+        <li><span class="s-num">06</span><a href="./mediating-lens" class="s-ttl">The mediating lens</a></li>
+        <li><span class="s-num">07</span><a href="./swarms-and-sources" class="s-ttl">Swarms and sources</a></li>
+        <li><span class="s-num">08</span><a href="./run-modes" class="s-ttl">Run modes</a></li>
+        <li><span class="s-num">09</span><a href="./sidecar" class="s-ttl">Sidecar / OTel integration</a></li>
+        <li><span class="s-num">10</span><a href="./topology-scanner" class="s-ttl">Surface topology scanner</a></li>
+        <li><span class="s-num">11</span><a href="./multiplexer" class="s-ttl">The multiplexer</a></li>
+        <li><span class="s-num">12</span><a href="./drift-attribution" class="s-ttl">Drift attribution</a></li>
+        <li><span class="s-num">13</span><a href="./variance-isolation" class="s-ttl">Variance isolation and declared axes</a></li>
+        <li><span class="s-num">14</span><a href="./lessons-pipeline" class="s-ttl">The lessons pipeline</a></li>
+        <li class="s-part">Judge validity</li>
+        <li><span class="s-num">15</span><a href="./conformance" class="s-ttl">Conformance &amp; fixtures</a></li>
+        <li><span class="s-num">16</span><a href="./rubric-coverage" class="s-ttl">Rubric coverage and de-saturation</a></li>
+        <li><span class="s-num">17</span><a href="./facet-separability" class="s-ttl">Facet separability</a></li>
+        <li><span class="s-num">18</span><a href="./judge-modes" class="s-ttl">Judge modes and reflection</a></li>
+        <li class="current"><span class="s-num">19</span><a href="./eval-trust" class="s-ttl">Eval trust</a></li>
+        <li class="s-part">Seams and soak</li>
+        <li><span class="s-num">20</span><a href="./seams" class="s-ttl">Seams</a></li>
+        <li><span class="s-num">21</span><a href="./seam-monitor" class="s-ttl">The seam monitor</a></li>
+        <li><span class="s-num">22</span><a href="./attention-spine" class="s-ttl">The attention spine</a></li>
+        <li class="s-part">Authority and governance</li>
+        <li><span class="s-num">23</span><a href="./authority" class="s-ttl">Authority</a></li>
+        <li><span class="s-num">24</span><a href="./authority-governance" class="s-ttl">Authority governance</a></li>
+        <li class="s-part">Operational utilities</li>
+        <li><span class="s-num">25</span><a href="./subscriptions" class="s-ttl">Route a verdict to a human</a></li>
+        <li><span class="s-num">26</span><a href="./outcome-delivery" class="s-ttl">Outcome delivery</a></li>
+        <li><span class="s-num">27</span><a href="./compaction" class="s-ttl">Compaction &amp; husking</a></li>
+        <li><span class="s-num">28</span><a href="./dashboard" class="s-ttl">The dashboard</a></li>
+        <li><span class="s-num">29</span><a href="./running-the-lens" class="s-ttl">Running the lens</a></li>
+        <li><span class="s-num">30</span><a href="./connecting-an-agent" class="s-ttl">Connecting an agent</a></li>
+      </ol>
+    </aside>
+
+    <main class="guide-main">
+      <article>
+        <p class="guide-eyebrow">Chapter 19</p>
+        <h1 class="guide-h1">Eval trust</h1>
+        <p class="guide-meta"></p>
+        <p class="guide-lede">
+          How much of a judged score is noise, whether the judge can be trusted, and who moved the score last. The lens reads it from your production judgments, the re-scores you send and the reviews you record, one judged dimension at a time.
+        </p>
+
+        <h2 id="what-it-is">What it is</h2>
+
+        <p>
+          A judged score moves for four reasons: your agent, the model the vendor serves, the judge, and chance. The eval trust readout takes each judged dimension of a surface and puts the four side by side.
+        </p>
+
+        <div class="guide-table-wrap">
+          <table class="guide-table">
+            <thead><tr><th>Part</th><th>What it tells you</th><th>Where it comes from</th></tr></thead>
+            <tbody>
+              <tr><td><strong>Run it again</strong></td><td>How far the score moves when the same input comes back, and how much of the score&rsquo;s spread that accounts for.</td><td>Inputs that recurred in production. A fixture replay adds its own floor, when you ran one.</td></tr>
+              <tr><td><strong>The judge</strong></td><td>How often the judge changes its verdict when it scores the same output again, and how far its score moves.</td><td>Re-scores you send.</td></tr>
+              <tr><td><strong>Reviewers</strong></td><td>How often a reviewer agrees with the judge. Of the judge&rsquo;s fails, the share a reviewer passed; of its passes, the share a reviewer failed. How often two reviews of one item agree.</td><td>Reviews you record.</td></tr>
+              <tr><td><strong>Since the last change</strong></td><td>A daily band around the stable stretch, the latest shift in pass rate, and who controls each change that lines up with it: you, the vendor, or the judge.</td><td>Production judgments and the drift report.</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <p>
+          Each judge identity is measured on its own. A new judge model, rubric, scope or judge code starts a new measurement, and one taken under an earlier judge reads as stale. What has not been measured comes back tagged, never as zero.
+        </p>
+
+        <h2 id="why-it-matters">Why it matters</h2>
+
+        <p>
+          A drop in pass rate reads as a regression in your agent. It can as easily be a judge that flips on the same answer, a model the vendor swapped behind the same name, or a day with few calls. Before you act on a shift, the readout says how much of it is noise and which change lines up with it.
+        </p>
+
+        <p>
+          The judge gets the same scrutiny as the agent. A judge that changes its mind on one answer in five, or that reviewers overrule on a fifth of its fails, is a finding about the judge. Fixing the agent would not move it.
+        </p>
+
+        <h2 id="how-to-use-it">How to use it</h2>
+
+        <h3 id="read-the-readout">Read the readout</h3>
+
+        <p>
+          In the dashboard, open <strong>Trust</strong> and pick a surface in the <strong>Eval trust</strong> section. From code:
+        </p>
+
+        <pre><code>const trust = await client.evalTrust({ surfaceId: 'support.reply' });
+// GET /lens/eval-trust?surfaceId=support.reply</code></pre>
+
+        <p>
+          Pass <code>since</code> and <code>until</code> to read a window other than the default. The readout needs the operator&rsquo;s token or a reader token; the agent&rsquo;s token gets <code>403</code>.
+        </p>
+
+        <h3 id="declare-the-judge-code-version">Declare the judge code version</h3>
+
+        <p>
+          When your agent runs its own judge, a change to the code around the judge&rsquo;s model call can move scores as much as a new model: how it builds the judge&rsquo;s input, parses the reply, applies pass rules. Tell the lens which judge code produced each score:
+        </p>
+
+        <pre><code>const client = new HolonographClient({ /* ... */ judgeCodeVersion: 'judge-code-3f9a1c' });</code></pre>
+
+        <p>
+          The client stamps it on every dimension that carries a <code>judge</code> identity; a value you set on a dimension wins. Use a hash of the judge code files, not the deploy&rsquo;s commit: that changes on every deploy, and would mark every judge measurement stale. Set it before you re-score or review. A re-score under new code of a judgment made without it is counted as an identity mismatch, not a flip.
+        </p>
+
+        <h3 id="measure-the-judge">Measure the judge: re-scores</h3>
+
+        <p>
+          Score some production judgments again with the same judge, and the lens reports how often the verdict flips. Ask the lens which ones first. The proposal favours judgments near the pass mark, where a flip changes the outcome, and says what the run will cost before you make any call:
+        </p>
+
+        <pre><code>const proposal = await client.judgeRescore.proposal({
+  surfaceId: 'support.reply.judge', // the judge surface
+  dimensionId: 'accuracy',
+});
+// proposal.items: the judgments to score again
+// proposal.costEstimate: judge calls, projected tokens, and USD when every model is priced</code></pre>
+
+        <p>
+          Run your judge again on each item&rsquo;s stored output, once per entry in <code>item.correlationIds</code>. Send each new score as you send any judge verdict, from a client constructed with <code>runMode: 'replay'</code> and <code>substrate.provenance: 'replay'</code>, with <code>cohortTags: item.cohortTags</code> and that correlation id. Sent that way, a re-score never changes a production result. Then read the result:
+        </p>
+
+        <pre><code>const repeatability = await client.judgeRescore.repeatability({ surfaceId: 'support.reply.judge' });</code></pre>
+
+        <p>
+          The same seed and the same judgments give the same proposal, so a run can be repeated or split across days.
+        </p>
+
+        <h3 id="check-the-judge-against-a-person">Check the judge against a person: reviews</h3>
+
+        <p>
+          A reviewer records a pass or fail on a judged dimension, and the lens reports how often the reviewer agrees with the judge. The reviewer can be a person, or a model in a rater role. Ask the lens which judgments to review. It proposes disputed items first, then judge fails, then some judge passes, and marks a few for a second, replicate review:
+        </p>
+
+        <pre><code>const sample = await client.reviews.sample({ surfaceId: 'support.reply', dimensionId: 'accuracy' });
+
+for (const item of sample.items) {
+  await client.reviews.record({
+    subjectEventId: item.subjectEventId,
+    judgeEventId: item.judgeEventId,
+    dimensionId: item.dimensionId,
+    verdict: 'fail', // the reviewer's own call: 'pass' or 'fail'
+    reviewerId: 'reviewer-2',
+    selectedBy: 'review-sample',
+    sampleId: sample.sampleId,
+    reviewId: `reviewer-2:${item.subjectEventId}`, // optional; makes a resend a no-op
+  });
+}</code></pre>
+
+        <p>
+          Only reviews of a proposed sample count toward agreement, and only under the judge in production now. A review you record for another reason is kept and counted as left out. Send <code>replicateOf</code>, the first review&rsquo;s event id, for an item&rsquo;s second review. If a reviewer reviews an item again, the newer review replaces the earlier one in the agreement, and the earlier one is counted as superseded.
+        </p>
+
+        <div class="guide-callout">
+          <span class="callout-label">A review is not a lesson</span>
+          <p>
+            A review is a record of its own. It carries a verdict and an optional short reason code from your own list, never a corrected answer or free text, and it changes no production result.
+          </p>
+        </div>
+
+        <h3 id="your-operator-id">Your operator id</h3>
+
+        <p>
+          <code>reviewerId</code> is a label you choose for who judged the item: a short code of letters, digits and <code>_ . : + -</code>, at most 64 characters, never a name or an email address. Your <strong>operator id</strong> comes from your token. Whoever runs the lens can give each operator a token of their own in an identity map, and every review is then recorded under the operator id the map gives that token. To see yours:
+        </p>
+
+        <pre><code>const { operatorId, verified } = await client.operator();
+// { operatorId: 'reviewer-team', verified: true }, or { operatorId: null, verified: false }
+// when no identity map names the token.</code></pre>
+
+        <p>
+          The same answer is at <code>GET /lens/operator</code>, and the dashboard shows it in <strong>Settings</strong> under the token. A lens built with operator authorization refuses a review from a token that no identity map names (<code>403</code>). A reader token can record reviews too: see <a href="./connecting-an-agent">Connecting an agent</a>.
+        </p>
+
+        <h2 id="reading-the-output">Reading the output</h2>
+
+        <p>
+          <code>GET /lens/eval-trust</code> returns one row per judged dimension of the surface:
+        </p>
+
+        <div class="guide-table-wrap">
+          <table class="guide-table">
+            <thead><tr><th>Field</th><th>What it holds</th></tr></thead>
+            <tbody>
+              <tr><td><code>passThreshold</code></td><td>The pass mark from the contract, or null when it declares none.</td></tr>
+              <tr><td><code>scores</code></td><td>Scored judgments in the window, their mean and spread. Null for a pass/fail dimension.</td></tr>
+              <tr><td><code>verdicts</code></td><td>Judgments with a verdict, and their pass rate.</td></tr>
+              <tr><td><code>repeatNoise</code></td><td>Recurring inputs, their judgments, how far the score moves between them, and the share of the total spread that is. Null when no input recurred.</td></tr>
+              <tr><td><code>replayFloor</code></td><td>The latest fixture-replay floor and whether it was measured under the judge in use now. See <a href="./variance-isolation">Variance isolation</a>.</td></tr>
+              <tr><td><code>judges</code></td><td>One entry per judge: its identity, its <code>repeatability</code> from re-scores (flip rate, how far the score moves, freshness), and its <code>reviews</code> (agreement, false fails, false passes, reviewer consistency, and each disagreement).</td></tr>
+              <tr><td><code>change</code></td><td>Whether the band is on score or pass rate, when the stable stretch began, its level, the daily band (each day&rsquo;s value and whether it fell outside), and <code>lastChange</code>: when, the pass rate before and after, and <code>movedBy</code>.</td></tr>
+              <tr><td><code>movedBy</code></td><td>Each change that lines up with the shift: <code>who</code> controls it (<code>you</code>, <code>vendor</code>, <code>judge</code> or <code>unattributed</code>), the column, its old and new value, and how sure the lens is.</td></tr>
+              <tr><td><code>tags</code></td><td>What the readout does not know, or what needs a look. Below.</td></tr>
+              <tr><td><code>reviewsExcluded</code></td><td>Reviews left out of every judge&rsquo;s agreement: <code>other</code> (not from a sample), <code>noJudgeLink</code> (no judge verdict found), <code>otherJudge</code> (a judge not in production now).</td></tr>
+              <tr><td><code>identityCoverage</code></td><td>Judgments, and how many carried a judge identity and a judge code version.</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div class="guide-table-wrap">
+          <table class="guide-table">
+            <thead><tr><th>Tag</th><th>Means</th></tr></thead>
+            <tbody>
+              <tr><td><code>judge-identity-missing</code></td><td>Some scored judgments carry no judge identity.</td></tr>
+              <tr><td><code>judge-code-version-not-declared</code></td><td>Judgments carry an identity but no judge code version.</td></tr>
+              <tr><td><code>no-rescores</code></td><td>The judge has never been re-scored.</td></tr>
+              <tr><td><code>judge-floor-stale</code></td><td>The judge in production is not the one re-scored.</td></tr>
+              <tr><td><code>no-repeated-inputs</code></td><td>No input recurred, so repeat noise is not measured.</td></tr>
+              <tr><td><code>no-replay-floor</code>, <code>replay-floor-stale</code></td><td>No fixture-replay floor, or one measured under another judge.</td></tr>
+              <tr><td><code>no-pass-threshold</code></td><td>The contract declares no pass mark, so a flip cannot be read against an outcome.</td></tr>
+              <tr><td><code>change-untestable</code></td><td>No two neighbouring days had enough judgments to test for a change.</td></tr>
+              <tr><td><code>outside-band</code></td><td>The latest day is outside the band.</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <p>
+          A judge&rsquo;s review agreement carries its own tags: <code>no-reviews</code>, <code>reviewer-consistency-unmeasured</code> (no replicate reviews), and <code>reviews-cover-fails-only</code> or <code>reviews-cover-passes-only</code>, when false passes or false fails cannot be read yet.
+        </p>
+
+        <p>
+          <code>GET /lens/judge-repeatability</code> returns one row per judge surface, dimension and judge identity with usable re-scores: originals and re-scores, how far the score moved, the flip rate near the pass mark and across the rest, whether the judge in production now is the one measured, and the re-scores it could not use, by reason. With none, <code>empty</code> says why (<code>no-rescores</code>).
+        </p>
+
+        <h2 id="reference">Reference</h2>
+
+        <h3 id="endpoints">Endpoints</h3>
+
+        <div class="guide-table-wrap">
+          <table class="guide-table">
+            <thead><tr><th>Method &amp; path</th><th>Client</th><th>Parameters</th></tr></thead>
+            <tbody>
+              <tr><td><code>GET /lens/eval-trust</code></td><td><code>evalTrust</code></td><td><code>surfaceId</code>; <code>since</code>, <code>until</code></td></tr>
+              <tr><td><code>GET /lens/judge-rescore/proposal</code></td><td><code>judgeRescore.proposal</code></td><td><code>surfaceId</code> (the judge surface), <code>dimensionId</code>; <code>n</code> judgments (default 40), <code>k</code> re-scores each (default 2), <code>seed</code>, <code>band</code> around the pass mark (default 1), <code>passThreshold</code> (else the contract&rsquo;s), <code>since</code>, <code>until</code></td></tr>
+              <tr><td><code>GET /lens/judge-repeatability</code></td><td><code>judgeRescore.repeatability</code></td><td><code>surfaceId</code>, <code>dimensionId</code>, <code>since</code>, <code>until</code>, all optional</td></tr>
+              <tr><td><code>GET /lens/reviews/sample</code></td><td><code>reviews.sample</code></td><td><code>surfaceId</code>, <code>dimensionId</code>; <code>n</code> items (default 40), <code>replicates</code> (default 20), <code>seed</code>, <code>since</code>, <code>until</code></td></tr>
+              <tr><td><code>POST /lens/reviews</code></td><td><code>reviews.record</code></td><td>The review, below. <code>201</code> when recorded; <code>200</code> with the first review when the <code>reviewId</code> was already recorded</td></tr>
+              <tr><td><code>GET /lens/operator</code></td><td><code>operator</code></td><td>None</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <p>
+          Every one takes the operator&rsquo;s token or a reader token. The agent&rsquo;s token gets <code>403</code>. Over MCP they are the tools <code>eval_trust</code>, <code>judge_rescore_proposal</code>, <code>judge_repeatability</code>, <code>review_sample</code> and <code>review_record</code>.
+        </p>
+
+        <h3 id="the-review">The review</h3>
+
+        <div class="guide-table-wrap">
+          <table class="guide-table">
+            <thead><tr><th>Field</th><th>Shape</th><th>Notes</th></tr></thead>
+            <tbody>
+              <tr><td><code>subjectEventId</code></td><td>string</td><td>The judged call. An unknown id is <code>404</code>.</td></tr>
+              <tr><td><code>judgeEventId</code></td><td>string (opt)</td><td>The judge verdict reviewed, when the judge sent it as a record of its own. It must have judged this call on <code>dimensionId</code>, or the review is refused (<code>400</code>). Leave it out when the score is on the call itself.</td></tr>
+              <tr><td><code>dimensionId</code></td><td>string</td><td>The dimension reviewed.</td></tr>
+              <tr><td><code>verdict</code></td><td><code>pass</code> or <code>fail</code></td><td>The reviewer&rsquo;s own call.</td></tr>
+              <tr><td><code>reviewerId</code></td><td>label</td><td>Who judged the item. Letters, digits and <code>_ . : + -</code>, at most 64.</td></tr>
+              <tr><td><code>selectedBy</code></td><td><code>review-sample</code> or <code>other</code></td><td>Only <code>review-sample</code> counts toward agreement.</td></tr>
+              <tr><td><code>sampleId</code></td><td>label</td><td>Required with <code>review-sample</code>, refused otherwise.</td></tr>
+              <tr><td><code>replicateOf</code></td><td>string (opt)</td><td>The first review&rsquo;s event id, for a second review of the item.</td></tr>
+              <tr><td><code>reasonCode</code></td><td>label (opt)</td><td>A short code from your own list.</td></tr>
+              <tr><td><code>reviewedAt</code></td><td>instant (opt)</td><td>When the reviewer decided. Defaults to the time of the post.</td></tr>
+              <tr><td><code>reviewId</code></td><td>label (opt)</td><td>Your id for the review. A resend with the same id is a no-op. Without it, a retry records a second review.</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h3 id="what-is-stored">What is stored</h3>
+
+        <p>
+          A review is stored as an <code>analysis.review-outcome</code> record under your operator id. It is not an event of your agent, so no production read counts it. A re-score is a <code>replay</code> judge event tagged <code>judge.rescore-of=&lt;original judge event&gt;</code>, which production results leave out. The readout itself is worked out again on every read and is never stored.
+        </p>
+
+        <nav class="guide-nav" aria-label="Chapter navigation">
+          <a href="./judge-modes" class="nav-prev">
+            <span class="nav-label">Previous</span>
+            <span class="nav-title">Judge modes and reflection</span>
+          </a>
+          <a href="./seams" class="nav-next">
+            <span class="nav-label">Next</span>
+            <span class="nav-title">Seams</span>
+          </a>
+        </nav>
+
+      </article>
+    </main>
+  </div>
+
+  <footer class="guide-footer">
+    <span>© 2026 Precision Innovations LLC</span>
+    <span>Chapter 19 · Eval trust</span>
+    <span>Patent pending <span class="dot">·</span> <span data-guide-version></span></span>
+  </footer>
+<script src="./_assets/guide-search.js"></script>
+<script src="../guidenav.js"></script>
+<script src="../intent.js?v=1" defer></script>
+<script src="../mobilenav.js?v=2"></script>
+</body>
+</html>
