@@ -98,6 +98,7 @@
         <li><span class="s-num">26</span><a href="./compaction" class="s-ttl">Compaction &amp; husking</a></li>
         <li><span class="s-num">27</span><a href="./dashboard" class="s-ttl">The dashboard</a></li>
         <li class="current"><span class="s-num">28</span><a href="./running-the-lens" class="s-ttl">Running the lens</a></li>
+        <li><span class="s-num">29</span><a href="./connecting-an-agent" class="s-ttl">Connecting an agent</a></li>
       </ol>
     </aside>
 
@@ -170,6 +171,7 @@
               <tr><td><code>APERTURE_AGENT_TOKEN</code></td><td>The agent</td><td>Model calls, recording events, outage marks, OpenTelemetry traces, and reading the contract, health, version and license. Everything else answers <code>403</code>.</td></tr>
               <tr><td><code>APERTURE_TOKEN</code></td><td>The operator</td><td>Everything, including reading records, approvals and contract changes. It is also the token the dashboard asks for in its settings.</td></tr>
               <tr><td><code>APERTURE_OPERATOR_IDENTITIES_PATH</code></td><td>Each person who approves</td><td>A JSON list that gives each person a token of their own.</td></tr>
+              <tr><td>An entry with <code>"tier": "reader"</code></td><td>An agent or a reviewing model</td><td>The reads the agent tools use, and recording a review. No prompts or answers unless <code>APERTURE_READER_PAYLOAD=true</code>. See <a href="./connecting-an-agent">Connecting an agent</a>.</td></tr>
             </tbody>
           </table>
         </div>
@@ -186,6 +188,10 @@
   { "operatorId": "first-person", "token": "&lt;their token&gt;" },
   { "operatorId": "second-person", "token": "&lt;their token&gt;" }
 ]</code></pre>
+
+        <p>
+          An entry&rsquo;s <code>tier</code> is <code>reader</code>, or left out for a person. Any other value stops the lens at startup.
+        </p>
 
         <p>
           The dashboard page has a password of its own, <code>APERTURE_DASHBOARD_PASSWORD</code>, with the user name <code>operator</code>. Without it, anyone who can reach the address can open the page, but still needs a token to see any data.
@@ -336,6 +342,7 @@
               <tr><td><code>GET /holonograph/health</code></td><td>Health, storage backend, drafting</td></tr>
               <tr><td><code>GET /lens/release</code></td><td>The version running</td></tr>
               <tr><td><code>GET /lens/license</code></td><td>License state and end date</td></tr>
+              <tr><td><code>POST /mcp</code></td><td>The reads as MCP tools for an agent. See <a href="./connecting-an-agent">Connecting an agent</a></td></tr>
               <tr><td><code>POST /holonograph/archive/erase/plan</code></td><td>What an erasure would cover</td></tr>
               <tr><td><code>POST /holonograph/archive/erase</code></td><td>Carry out a plan</td></tr>
               <tr><td><code>GET /holonograph/retention/policy</code></td><td>How long records stay whole. See <a href="./compaction">Compaction</a></td></tr>
@@ -348,9 +355,9 @@
             <span class="nav-label">Previous</span>
             <span class="nav-title">The dashboard</span>
           </a>
-          <a href="./" class="nav-next">
-            <span class="nav-label">Back to</span>
-            <span class="nav-title">All chapters</span>
+          <a href="./connecting-an-agent" class="nav-next">
+            <span class="nav-label">Next</span>
+            <span class="nav-title">Connecting an agent</span>
           </a>
         </nav>
 

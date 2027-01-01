@@ -94,6 +94,7 @@
         <li><span class="s-num">26</span><a href="#compaction" class="s-ttl">Compaction & husking</a></li>
         <li><span class="s-num">27</span><a href="#dashboard" class="s-ttl">The dashboard</a></li>
         <li><span class="s-num">28</span><a href="#running-the-lens" class="s-ttl">Running the lens</a></li>
+        <li><span class="s-num">29</span><a href="#connecting-an-agent" class="s-ttl">Connecting an agent</a></li>
       </ol>
     </aside>
 
@@ -102,7 +103,7 @@
 
         <p class="guide-eyebrow">The Guide · one-page view</p>
         <h1 class="guide-h1">The Guide Mark II</h1>
-        <p class="guide-meta">Reflects Holonograph v0.52.3 <span class="dot">·</span> <code>@holonograph/client</code> 0.29.0 <span class="dot">·</span> all 28 chapters in 6 parts, one URL</p>
+        <p class="guide-meta">Reflects Holonograph v0.52.3 <span class="dot">·</span> <code>@holonograph/client</code> 0.29.0 <span class="dot">·</span> all 29 chapters in 6 parts, one URL</p>
 
         <p class="guide-lede">
           This page is the entire Holonograph guide in a single scrolling document. Every chapter that lives at its own permalink is included here in full, in reading order, without the per-page prev/next chrome. Use the sidebar to jump to a chapter, or read straight through.
@@ -1661,7 +1662,7 @@ watcher.stop();</code></pre>
         <h4 id="reads-the-client-does-not-wrap">Reads the client does not wrap</h4>
 
         <p>
-          The reads an integration reaches for that have no client method. Call them over HTTP at the paths below. An agent's own token opens only health, version, release, license and <code>POST /lens/availability/mark</code>; the rest need the operator's.
+          The reads an integration reaches for that have no client method. Call them over HTTP at the paths below. An agent's own token opens only health, version, release, license and <code>POST /lens/availability/mark</code>; the rest need the operator's. For an AI agent rather than code, the lens serves its reads as MCP tools: see <a href="./connecting-an-agent">Connecting an agent</a>.
         </p>
 
         <div class="guide-table-wrap">
@@ -7320,6 +7321,7 @@ Content-Type: application/json
               <tr><td><code>APERTURE_AGENT_TOKEN</code></td><td>The agent</td><td>Model calls, recording events, outage marks, OpenTelemetry traces, and reading the contract, health, version and license. Everything else answers <code>403</code>.</td></tr>
               <tr><td><code>APERTURE_TOKEN</code></td><td>The operator</td><td>Everything, including reading records, approvals and contract changes. It is also the token the dashboard asks for in its settings.</td></tr>
               <tr><td><code>APERTURE_OPERATOR_IDENTITIES_PATH</code></td><td>Each person who approves</td><td>A JSON list that gives each person a token of their own.</td></tr>
+              <tr><td>An entry with <code>"tier": "reader"</code></td><td>An agent or a reviewing model</td><td>The reads the agent tools use, and recording a review. No prompts or answers unless <code>APERTURE_READER_PAYLOAD=true</code>. See <a href="./connecting-an-agent">Connecting an agent</a>.</td></tr>
             </tbody>
           </table>
         </div>
@@ -7336,6 +7338,10 @@ Content-Type: application/json
   { "operatorId": "first-person", "token": "&lt;their token&gt;" },
   { "operatorId": "second-person", "token": "&lt;their token&gt;" }
 ]</code></pre>
+
+        <p>
+          An entry&rsquo;s <code>tier</code> is <code>reader</code>, or left out for a person. Any other value stops the lens at startup.
+        </p>
 
         <p>
           The dashboard page has a password of its own, <code>APERTURE_DASHBOARD_PASSWORD</code>, with the user name <code>operator</code>. Without it, anyone who can reach the address can open the page, but still needs a token to see any data.
@@ -7486,12 +7492,162 @@ Content-Type: application/json
               <tr><td><code>GET /holonograph/health</code></td><td>Health, storage backend, drafting</td></tr>
               <tr><td><code>GET /lens/release</code></td><td>The version running</td></tr>
               <tr><td><code>GET /lens/license</code></td><td>License state and end date</td></tr>
+              <tr><td><code>POST /mcp</code></td><td>The reads as MCP tools for an agent. See <a href="./connecting-an-agent">Connecting an agent</a></td></tr>
               <tr><td><code>POST /holonograph/archive/erase/plan</code></td><td>What an erasure would cover</td></tr>
               <tr><td><code>POST /holonograph/archive/erase</code></td><td>Carry out a plan</td></tr>
               <tr><td><code>GET /holonograph/retention/policy</code></td><td>How long records stay whole. See <a href="./compaction">Compaction</a></td></tr>
             </tbody>
           </table>
         </div>
+        </section>
+
+
+        <section id="connecting-an-agent" class="guide-chapter-block" aria-label="Chapter 29">
+<p class="guide-eyebrow">Chapter 29</p>
+        <h3 class="guide-h1">Connecting an agent</h3>
+        <p class="guide-meta"></p>
+        <p class="guide-lede">
+          The lens serves its reads as MCP tools. Point Claude Code, Claude Desktop or any MCP client at the lens, give it a reader token, and the agent can ask what the lens has found without learning its endpoints. It reads and records reviews; it cannot change anything you decide.
+        </p>
+
+        <h4 id="what-it-is">What it is</h4>
+
+        <p>
+          <code>POST /mcp</code> is a remote MCP endpoint served by the lens binary itself. Each tool is one of the lens&rsquo;s reads, with its inputs described, and <code>lens_status</code> puts the status reads together in one call. Because the running binary serves the tools, a new read arrives with the release that serves it: there is nothing to install and nothing to keep in step.
+        </p>
+
+        <p>
+          A tool call is the request it stands for. It goes through the same checks, under the agent&rsquo;s own token and run mode, and returns the same JSON. What a token cannot call over HTTP, it cannot call as a tool.
+        </p>
+
+        <h4 id="why-it-matters">Why it matters</h4>
+
+        <ul>
+          <li><strong>The agent reads the lens the way you do.</strong> It can check the findings, the eval trust readout or a judge&rsquo;s repeatability before it answers you, instead of you pasting results into a chat.</li>
+          <li><strong>Safe defaults travel with the tool.</strong> <code>events_search</code> always folds judge verdicts onto the calls they judged, so a judged call never reads as unjudged. Paged reads start with a page that fits an agent&rsquo;s context.</li>
+          <li><strong>Decisions stay with you.</strong> Contract changes, approvals, triage, retention, erasure, archive mounts, multiplex runs and subscriptions are never tools. The one write is recording a review.</li>
+        </ul>
+
+        <h4 id="how-to-use-it">How to use it</h4>
+
+        <h5 id="give-the-agent-a-reader-token">Give the agent a reader token</h5>
+
+        <p>
+          Add an entry with <code>"tier": "reader"</code> to the identity list named by <code>APERTURE_OPERATOR_IDENTITIES_PATH</code> (see <a href="./running-the-lens#tokens">Tokens</a>), and restart the lens:
+        </p>
+
+        <pre><code>[
+  { "operatorId": "first-person", "token": "&lt;their token&gt;" },
+  { "operatorId": "review-agent", "token": "&lt;its token&gt;", "tier": "reader" }
+]</code></pre>
+
+        <p>
+          A reader token opens the reads and one write, recording a review. Everything else answers <code>403</code>. A review it records carries its operator id, so give each agent, and each model that reviews judgments, a token of its own. <code>tier</code> is <code>reader</code>, or left out for a person; any other value stops the lens at startup, so a typo cannot hand out an operator&rsquo;s access.
+        </p>
+
+        <div class="guide-callout">
+          <span class="callout-label">Prompts and answers stay out by default</span>
+          A reader token does not see the records themselves, with their prompts and answers, unless the deployment sets <code>APERTURE_READER_PAYLOAD=true</code>. Leave it off where the records hold documents an agent should not carry into its context. <code>GET /holonograph/health</code> shows the setting as <code>readerPayload</code>.
+        </div>
+
+        <h5 id="point-the-client-at-the-lens">Point the MCP client at the lens</h5>
+
+        <p>In Claude Code, put this in <code>.mcp.json</code> at the project root. Other MCP clients take the same URL and headers.</p>
+
+        <pre><code>{
+  "mcpServers": {
+    "holonograph": {
+      "type": "http",
+      "url": "https://&lt;your lens&gt;/mcp",
+      "headers": {
+        "Authorization": "Bearer &lt;reader token&gt;",
+        "x-holonograph-run-mode": "production"
+      }
+    }
+  }
+}</code></pre>
+
+        <p>
+          The <a href="./run-modes">run mode</a> is required here as everywhere: a connection without it is refused before it starts. Use <code>production</code> to read production history.
+        </p>
+
+        <h5 id="what-each-token-sees">What each token sees</h5>
+
+        <p>The tool list is the set the token can call, so an agent is never offered a tool that would refuse it.</p>
+
+        <div class="guide-table-wrap">
+          <table class="guide-table">
+            <thead><tr><th>Token</th><th>Tools</th></tr></thead>
+            <tbody>
+              <tr><td>A reader token</td><td>Nine: every tool below except <code>events_search</code>, which needs <code>APERTURE_READER_PAYLOAD=true</code></td></tr>
+              <tr><td><code>APERTURE_AGENT_TOKEN</code></td><td><code>lens_status</code> and <code>contract_summary</code></td></tr>
+              <tr><td>An operator&rsquo;s token</td><td>All ten. It shows the agent every stored prompt and answer</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h5 id="recording-reviews">Recording reviews</h5>
+
+        <p>
+          An agent in a reviewer&rsquo;s role takes items from <code>review_sample</code> and records each verdict with <code>review_record</code>, sending <code>selectedBy: "review-sample"</code> with the sample&rsquo;s <code>sampleId</code>. Only reviews of a proposed sample count toward agreement. Send a <code>reviewId</code> of your own so a retry records the review once.
+        </p>
+
+        <h4 id="reading-the-output">Reading the output</h4>
+
+        <ul>
+          <li><strong>The read, unchanged.</strong> A tool returns the JSON of its request as structured content, and the same JSON as text. Where the read has a published schema, the tool declares it as its output schema.</li>
+          <li><strong><code>null</code> means not measured.</strong> A field the lens has no measurement for is <code>null</code> or carries a tag saying what is missing. It is never rewritten as zero.</li>
+          <li><strong>Refusals come back as errors.</strong> A read the request would refuse returns an error result with the HTTP status and the lens&rsquo;s message, such as <code>HTTP 400</code> for a missing <code>surfaceId</code>.</li>
+          <li><strong><code>lens_status</code> lists what it could not read.</strong> A part the token cannot open is <code>null</code> and named under <code>unavailable</code> with its status.</li>
+          <li><strong>While the license holds reads,</strong> the endpoint still answers and each tool returns <code>license_gated</code>, so the agent can tell you why.</li>
+        </ul>
+
+        <h4 id="reference">Reference</h4>
+
+        <h5 id="endpoint">Endpoint</h5>
+
+        <ul>
+          <li><code>POST /mcp</code>, also at <code>POST /holonograph/mcp</code>. Streamable HTTP, stateless, JSON responses. <code>GET</code> and <code>DELETE</code> answer <code>405</code>.</li>
+          <li>Headers: <code>Authorization: Bearer &lt;token&gt;</code> and <code>x-holonograph-run-mode</code>. Without a token, <code>401</code>; without a run mode, <code>400</code>.</li>
+        </ul>
+
+        <h5 id="tools">Tools</h5>
+
+        <div class="guide-table-wrap">
+          <table class="guide-table">
+            <thead><tr><th>Tool</th><th>The read</th><th>What it answers</th></tr></thead>
+            <tbody>
+              <tr><td><code>lens_status</code></td><td><code>GET /lens/release</code>, <code>/holonograph/health</code>, <code>/lens/license</code>, <code>/lens/operator</code></td><td>The release, health, license, and which operator the token stands for</td></tr>
+              <tr><td><code>contract_summary</code></td><td><code>GET /holonograph/contract</code></td><td>The contract in force: surfaces, roles, dimensions, pass marks</td></tr>
+              <tr><td><code>findings</code></td><td><code>GET /lens/attention</code></td><td>The findings, ranked by severity, 50 to a page</td></tr>
+              <tr><td><code>events_search</code></td><td><code>GET /lens/events</code></td><td>The records, newest first, 25 to a page, with judge verdicts folded in</td></tr>
+              <tr><td><code>eval_trust</code></td><td><code>GET /lens/eval-trust</code></td><td>How much of a judged result is noise, per dimension of one surface</td></tr>
+              <tr><td><code>judge_rescore_proposal</code></td><td><code>GET /lens/judge-rescore/proposal</code></td><td>Which judgments to score again to measure the judge, with the calls and their cost</td></tr>
+              <tr><td><code>judge_repeatability</code></td><td><code>GET /lens/judge-repeatability</code></td><td>How often the judge changes its verdict on the same input</td></tr>
+              <tr><td><code>review_sample</code></td><td><code>GET /lens/reviews/sample</code></td><td>Which judgments a person or a reviewing model should check</td></tr>
+              <tr><td><code>review_record</code></td><td><code>POST /lens/reviews</code></td><td>Records one reviewer verdict. The only tool that writes</td></tr>
+              <tr><td><code>verdict_reliability</code></td><td><code>GET /lens/verdict-reliability</code></td><td>Judge verdicts a deterministic check contradicted or could not verify</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h5 id="settings">Settings</h5>
+
+        <div class="guide-table-wrap">
+          <table class="guide-table">
+            <thead><tr><th>Setting</th><th>Default</th><th>What it does</th></tr></thead>
+            <tbody>
+              <tr><td><code>APERTURE_OPERATOR_IDENTITIES_PATH</code></td><td>unset</td><td>The identity list. An entry&rsquo;s <code>tier</code> is <code>reader</code>, or left out for a person</td></tr>
+              <tr><td><code>APERTURE_READER_PAYLOAD</code></td><td><code>false</code></td><td><code>true</code> lets reader tokens read the records themselves (<code>GET /lens/events</code>, <code>events_search</code>)</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h5 id="holonoport">Holonoport</h5>
+
+        <p>
+          Holonoport serves <code>/mcp</code> with the tools for what it keeps: <code>lens_status</code> (release, health, license), <code>contract_summary</code> and <code>events_search</code>.
+        </p>
         </section>
 
 

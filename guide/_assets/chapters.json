@@ -226,6 +226,14 @@
       "group": "Operational utilities",
       "status": "live",
       "blurb": "Storage, tokens, the license, updates, backups, erasing and limits."
+    },
+    {
+      "num": "29",
+      "slug": "connecting-an-agent",
+      "title": "Connecting an agent",
+      "group": "Operational utilities",
+      "status": "live",
+      "blurb": "The lens’s reads as MCP tools for an AI agent: the token to give it, the ten tools, and what comes back."
     }
   ]
 }

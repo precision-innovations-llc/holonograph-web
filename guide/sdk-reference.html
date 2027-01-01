@@ -100,6 +100,7 @@
         <li><span class="s-num">26</span><a href="./compaction" class="s-ttl">Compaction &amp; husking</a></li>
         <li><span class="s-num">27</span><a href="./dashboard" class="s-ttl">The dashboard</a></li>
         <li><span class="s-num">28</span><a href="./running-the-lens" class="s-ttl">Running the lens</a></li>
+        <li><span class="s-num">29</span><a href="./connecting-an-agent" class="s-ttl">Connecting an agent</a></li>
       </ol>
     </aside>
 
@@ -702,7 +703,7 @@ watcher.stop();</code></pre>
         <h2 id="reads-the-client-does-not-wrap">Reads the client does not wrap</h2>
 
         <p>
-          The reads an integration reaches for that have no client method. Call them over HTTP at the paths below. An agent's own token opens only health, version, release, license and <code>POST /lens/availability/mark</code>; the rest need the operator's.
+          The reads an integration reaches for that have no client method. Call them over HTTP at the paths below. An agent's own token opens only health, version, release, license and <code>POST /lens/availability/mark</code>; the rest need the operator's. For an AI agent rather than code, the lens serves its reads as MCP tools: see <a href="./connecting-an-agent">Connecting an agent</a>.
         </p>
 
         <div class="guide-table-wrap">

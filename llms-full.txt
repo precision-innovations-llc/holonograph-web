@@ -1749,7 +1749,7 @@ const handle = await client.callDirectly(rawRequest);
 
 ## Reads the client does not wrap
 
-        The reads an integration reaches for that have no client method. Call them over HTTP at the paths below. An agent's own token opens only health, version, release, license and `POST /lens/availability/mark`; the rest need the operator's.
+        The reads an integration reaches for that have no client method. Call them over HTTP at the paths below. An agent's own token opens only health, version, release, license and `POST /lens/availability/mark`; the rest need the operator's. For an AI agent rather than code, the lens serves its reads as MCP tools: see [Connecting an agent](./connecting-an-agent).
 
 Method & path	Purpose
 
@@ -6950,6 +6950,8 @@ Setting	Who holds it	What it opens
 
 `APERTURE_OPERATOR_IDENTITIES_PATH`	Each person who approves	A JSON list that gives each person a token of their own.
 
+An entry with `"tier": "reader"`	An agent or a reviewing model	The reads the agent tools use, and recording a review. No prompts or answers unless `APERTURE_READER_PAYLOAD=true`. See [Connecting an agent](./connecting-an-agent).
+
         Give the agent its own token. An agent that holds the operator token can change how it is measured and approve its own findings.
 
         With one operator token, the lens takes the approver's name as given. With a list of people, it checks the name against the token and answers `403` when they differ:
@@ -6960,6 +6962,8 @@ Setting	Who holds it	What it opens
   { "operatorId": "second-person", "token": "" }
 ]
 ```
+
+        An entry’s `tier` is `reader`, or left out for a person. Any other value stops the lens at startup.
 
         The dashboard page has a password of its own, `APERTURE_DASHBOARD_PASSWORD`, with the user name `operator`. Without it, anyone who can reach the address can open the page, but still needs a token to see any data.
 
@@ -7081,11 +7085,150 @@ Method & path	Purpose
 
 `GET /lens/license`	License state and end date
 
+`POST /mcp`	The reads as MCP tools for an agent. See [Connecting an agent](./connecting-an-agent)
+
 `POST /holonograph/archive/erase/plan`	What an erasure would cover
 
 `POST /holonograph/archive/erase`	Carry out a plan
 
 `GET /holonograph/retention/policy`	How long records stay whole. See [Compaction](./compaction)
+
+---
+
+### Chapter 29 — Connecting an agent
+
+_Permalink: https://holonograph.ai/guide/connecting-an-agent_
+
+Chapter 29
+
+# Connecting an agent
+
+        The lens serves its reads as MCP tools. Point Claude Code, Claude Desktop or any MCP client at the lens, give it a reader token, and the agent can ask what the lens has found without learning its endpoints. It reads and records reviews; it cannot change anything you decide.
+
+## What it is
+
+        `POST /mcp` is a remote MCP endpoint served by the lens binary itself. Each tool is one of the lens’s reads, with its inputs described, and `lens_status` puts the status reads together in one call. Because the running binary serves the tools, a new read arrives with the release that serves it: there is nothing to install and nothing to keep in step.
+
+        A tool call is the request it stands for. It goes through the same checks, under the agent’s own token and run mode, and returns the same JSON. What a token cannot call over HTTP, it cannot call as a tool.
+
+## Why it matters
+
+          - **The agent reads the lens the way you do.** It can check the findings, the eval trust readout or a judge’s repeatability before it answers you, instead of you pasting results into a chat.
+
+          - **Safe defaults travel with the tool.** `events_search` always folds judge verdicts onto the calls they judged, so a judged call never reads as unjudged. Paged reads start with a page that fits an agent’s context.
+
+          - **Decisions stay with you.** Contract changes, approvals, triage, retention, erasure, archive mounts, multiplex runs and subscriptions are never tools. The one write is recording a review.
+
+## How to use it
+
+### Give the agent a reader token
+
+        Add an entry with `"tier": "reader"` to the identity list named by `APERTURE_OPERATOR_IDENTITIES_PATH` (see [Tokens](./running-the-lens#tokens)), and restart the lens:
+
+```
+[
+  { "operatorId": "first-person", "token": "" },
+  { "operatorId": "review-agent", "token": "", "tier": "reader" }
+]
+```
+
+        A reader token opens the reads and one write, recording a review. Everything else answers `403`. A review it records carries its operator id, so give each agent, and each model that reviews judgments, a token of its own. `tier` is `reader`, or left out for a person; any other value stops the lens at startup, so a typo cannot hand out an operator’s access.
+
+          Prompts and answers stay out by default
+          A reader token does not see the records themselves, with their prompts and answers, unless the deployment sets `APERTURE_READER_PAYLOAD=true`. Leave it off where the records hold documents an agent should not carry into its context. `GET /holonograph/health` shows the setting as `readerPayload`.
+
+### Point the MCP client at the lens
+
+        In Claude Code, put this in `.mcp.json` at the project root. Other MCP clients take the same URL and headers.
+
+```
+{
+  "mcpServers": {
+    "holonograph": {
+      "type": "http",
+      "url": "https:///mcp",
+      "headers": {
+        "Authorization": "Bearer ",
+        "x-holonograph-run-mode": "production"
+      }
+    }
+  }
+}
+```
+
+        The [run mode](./run-modes) is required here as everywhere: a connection without it is refused before it starts. Use `production` to read production history.
+
+### What each token sees
+
+        The tool list is the set the token can call, so an agent is never offered a tool that would refuse it.
+
+Token	Tools
+
+A reader token	Nine: every tool below except `events_search`, which needs `APERTURE_READER_PAYLOAD=true`
+
+`APERTURE_AGENT_TOKEN`	`lens_status` and `contract_summary`
+
+An operator’s token	All ten. It shows the agent every stored prompt and answer
+
+### Recording reviews
+
+        An agent in a reviewer’s role takes items from `review_sample` and records each verdict with `review_record`, sending `selectedBy: "review-sample"` with the sample’s `sampleId`. Only reviews of a proposed sample count toward agreement. Send a `reviewId` of your own so a retry records the review once.
+
+## Reading the output
+
+          - **The read, unchanged.** A tool returns the JSON of its request as structured content, and the same JSON as text. Where the read has a published schema, the tool declares it as its output schema.
+
+          - **`null` means not measured.** A field the lens has no measurement for is `null` or carries a tag saying what is missing. It is never rewritten as zero.
+
+          - **Refusals come back as errors.** A read the request would refuse returns an error result with the HTTP status and the lens’s message, such as `HTTP 400` for a missing `surfaceId`.
+
+          - **`lens_status` lists what it could not read.** A part the token cannot open is `null` and named under `unavailable` with its status.
+
+          - **While the license holds reads,** the endpoint still answers and each tool returns `license_gated`, so the agent can tell you why.
+
+## Reference
+
+### Endpoint
+
+          - `POST /mcp`, also at `POST /holonograph/mcp`. Streamable HTTP, stateless, JSON responses. `GET` and `DELETE` answer `405`.
+
+          - Headers: `Authorization: Bearer ` and `x-holonograph-run-mode`. Without a token, `401`; without a run mode, `400`.
+
+### Tools
+
+Tool	The read	What it answers
+
+`lens_status`	`GET /lens/release`, `/holonograph/health`, `/lens/license`, `/lens/operator`	The release, health, license, and which operator the token stands for
+
+`contract_summary`	`GET /holonograph/contract`	The contract in force: surfaces, roles, dimensions, pass marks
+
+`findings`	`GET /lens/attention`	The findings, ranked by severity, 50 to a page
+
+`events_search`	`GET /lens/events`	The records, newest first, 25 to a page, with judge verdicts folded in
+
+`eval_trust`	`GET /lens/eval-trust`	How much of a judged result is noise, per dimension of one surface
+
+`judge_rescore_proposal`	`GET /lens/judge-rescore/proposal`	Which judgments to score again to measure the judge, with the calls and their cost
+
+`judge_repeatability`	`GET /lens/judge-repeatability`	How often the judge changes its verdict on the same input
+
+`review_sample`	`GET /lens/reviews/sample`	Which judgments a person or a reviewing model should check
+
+`review_record`	`POST /lens/reviews`	Records one reviewer verdict. The only tool that writes
+
+`verdict_reliability`	`GET /lens/verdict-reliability`	Judge verdicts a deterministic check contradicted or could not verify
+
+### Settings
+
+Setting	Default	What it does
+
+`APERTURE_OPERATOR_IDENTITIES_PATH`	unset	The identity list. An entry’s `tier` is `reader`, or left out for a person
+
+`APERTURE_READER_PAYLOAD`	`false`	`true` lets reader tokens read the records themselves (`GET /lens/events`, `events_search`)
+
+### Holonoport
+
+        Holonoport serves `/mcp` with the tools for what it keeps: `lens_status` (release, health, license), `contract_summary` and `events_search`.
 <!-- END-GENERATED-GUIDE-COMPLETE -->
 
 ## Links
